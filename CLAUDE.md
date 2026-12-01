@@ -135,7 +135,7 @@ ON CONFLICT (id) DO NOTHING;
 
 **Revoke admin**: `DELETE FROM public.admin_users WHERE email = 'person@example.com';`
 
-**Write access summary**: `study_materials`, `flight_schools`, `programs` and `app_settings` are admin-only; `community_posts` / `community_comments` can be created by any signed-in user (own `author_id`) and edited or deleted by the owner or an admin; `profiles` rows are editable only by their owner. Content tables are publicly readable (reviews: approved only); `admin_users`, `admin_activity_logs` and `legal_document_versions` are not readable by anon. See **Security model** below. `reports` is not public either (see **Content Reports** below).
+**Write access summary**: `study_materials` (and its `study-images` bucket), `flight_schools`, `programs` and `app_settings` are admin-only; `community_posts` / `community_comments` can be created by any signed-in user (own `author_id`) and edited or deleted by the owner or an admin; `profiles` rows are editable only by their owner. Content tables are publicly readable (reviews: approved only); `admin_users`, `admin_activity_logs` and `legal_document_versions` are not readable by anon. See **Security model** below.
 
 **Test accounts**: there are no seeded credentials. For QA, sign up a throwaway account in the app; to test admin flows, add that account to `admin_users` with the SQL above and remove it afterwards.
 
@@ -182,3 +182,12 @@ Members report a review (`ReviewCard`) or a community post (`ContentDetailModal`
 - Reports are closed only by `resolve_content_reports(target_type, target_id, 'remove' | 'dismiss', note)`, which closes every open report on the item and records who, when, the note and the outcome. `remove` deletes the row and returns the storage files the text linked to (`/storage/v1/object/{public,sign,authenticated}/<bucket>/<path>`) **and that the content's author owns**; the app deletes those with the Storage API, because files cannot be deleted with SQL. Whether that delete succeeds depends on the storage policies: Storage silently skips files the admin may not delete, so the app compares the result and warns the admin about any file left behind.
 - Targets are `review` and `community_post`. Study Materials are admin-authored and not reportable. Adding a target type means extending the CHECK, `prepare_report()`, `resolve_content_reports()` and `REPORT_TARGET_TYPES`; `tests/contracts/reports.test.ts` keeps the lists in sync.
 
+## Study Materials (admin-written blog)
+
+Study Materials is a blog: the list at `/StudyBoard` (`src/screens/StudyBoardScreen.tsx`) and one page per post at `/study/<slug>` (`src/screens/StudyPostScreen.tsx`, fetched on every visit so the URL can be shared). Admins write posts in **Admin → Study Materials** (`src/screens/admin/StudyMaterialsManagementScreen.tsx`). Data access, validation and slug rules: `src/services/StudyMaterialService.ts`.
+
+- Table `public.study_materials` (migrations 013, 026, 050). Migration 050 added `slug` (unique; generated from the title, kept when the title changes), `summary`, `cover_image_url` and `rights_confirmed_at/_by`. The legacy `likes/comments/views/attachments` columns are still there but no longer shown.
+- Everyone can read; only `is_admin()` can write (RLS). Cover images go to the public `study-images` bucket (5 MB, JPEG/PNG/WebP/GIF); only admins can upload or delete there.
+- The disclaimer `STUDY_MATERIALS_DISCLAIMER` ("For educational purposes only; this does not replace official FAA materials.") is shown above the list and under every post (`src/components/StudyDisclaimer.tsx`).
+- **Upload rights confirmation**: any screen that uploads files/images or publishes material must show `src/components/UploadRightsCheckbox.tsx` ("I created this material or have permission to share it.") and keep its upload/publish buttons disabled until it is checked. The database rejects a new post without `rights_confirmed_at` and stamps the server time and user itself.
+- Keep `/study/<slug>` stable — posts are shared by URL. `tests/contracts/study-materials.test.ts` guards the wording, RLS/storage policy shape, limits and slug rules (client and SQL must match).

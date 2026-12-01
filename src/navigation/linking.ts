@@ -18,6 +18,13 @@ export const linkingScreens: PathConfigMap<RootStackParamList> = {
   Admin: 'admin',
   CommunityBoard: 'CommunityBoard',
   StudyBoard: 'StudyBoard',
+  // Shareable Study Materials post URL; must match studyPostPath().
+  StudyPost: {
+    path: 'study/:slug',
+    parse: {
+      slug: (slug: string) => slug,
+    },
+  },
   Terms: 'terms',
   Privacy: 'privacy',
   CommunityGuidelines: 'community-guidelines',
