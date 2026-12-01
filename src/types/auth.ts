@@ -38,7 +38,6 @@ export interface UserSession {
 export interface DatabaseUser {
   id: string;
   email: string;
-  password_hash: string;
   role: 'user' | 'admin';
   created_at: string;
   last_login: string | null;
