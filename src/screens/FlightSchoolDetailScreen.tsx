@@ -22,8 +22,9 @@ import { mockReviews, getRatingDistribution } from '../data/mockData';
 import { theme } from '../styles/theme';
 import ReviewCard from '../components/ReviewCard';
 import ReviewModal from '../components/ReviewModal';
+import EmailVerificationModal from '../components/EmailVerificationModal';
 import RequestInfoModal from '../components/RequestInfoModal';
-import { FlightSchoolService } from '../services/FlightSchoolService';
+import { FlightSchoolService, ReviewSubmitError } from '../services/FlightSchoolService';
 import { FlightSchool, Review } from '../types/flightSchool';
 import { useAuth } from '../context/AuthContext';
 
@@ -35,7 +36,7 @@ const FlightSchoolDetailScreen = () => {
   const route = useRoute<Props['route']>();
   const navigation = useNavigation<Props['navigation']>();
   const { schoolId } = route.params;
-  const { state: authState } = useAuth();
+  const { state: authState, actions: authActions } = useAuth();
   const isAdmin = authState.session?.role === 'admin';
 
   const [school, setSchool] = useState<FlightSchool | null>(null);
@@ -44,6 +45,7 @@ const FlightSchoolDetailScreen = () => {
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('programs');
   const [reviewModalVisible, setReviewModalVisible] = useState(false);
+  const [verifyEmailVisible, setVerifyEmailVisible] = useState(false);
   const [loginRequiredModalVisible, setLoginRequiredModalVisible] = useState(false);
   const [loginRequiredAction, setLoginRequiredAction] = useState<'review' | 'inquiry'>('review');
   const [requestInfoVisible, setRequestInfoVisible] = useState(false);
@@ -93,14 +95,38 @@ const FlightSchoolDetailScreen = () => {
 
   const ratingDistribution = school ? getRatingDistribution(schoolId) : { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
 
-  const handleWriteReviewClick = () => {
+  // Reviews need a signed-in member with a verified e-mail address (the
+  // reviews INSERT policy, migration 060, enforces the same on the server).
+  // The cached session can be out of date either way (link opened on another
+  // device, confirmation reset), so ask the server each time.
+  const handleWriteReviewClick = async () => {
     if (!authState.isAuthenticated) {
       setLoginRequiredAction('review');
       setLoginRequiredModalVisible(true);
-    } else {
+      return;
+    }
+    const verified = await authActions.refreshEmailVerification();
+    if (verified) {
       setReviewModalVisible(true);
+    } else {
+      setVerifyEmailVisible(true);
     }
   };
+
+  const handleCheckEmailVerified = async (): Promise<boolean> => {
+    const verified = await authActions.refreshEmailVerification();
+    if (verified) {
+      setVerifyEmailVisible(false);
+      setReviewModalVisible(true);
+    }
+    return verified;
+  };
+
+  const handleResendVerification = () =>
+    authActions.resendVerificationEmail(
+      authState.user?.email || '',
+      `/school/${encodeURIComponent(schoolId)}`,
+    );
 
   // Guests are asked to sign in (the button doubles as a signup driver);
   // signed-in users get the school's real contact channels.
@@ -142,7 +168,15 @@ const FlightSchoolDetailScreen = () => {
     }
     const displayName =
       authState.user.nickname || authState.user.email?.split('@')[0] || 'Anonymous';
-    await flightSchoolService.addReview(schoolId, authState.user.id, displayName, rating, title, content);
+    try {
+      await flightSchoolService.addReview(schoolId, authState.user.id, displayName, rating, title, content);
+    } catch (error) {
+      if (error instanceof ReviewSubmitError && error.code === 'email_not_verified') {
+        // The app thought the address was verified but the server disagrees.
+        await authActions.refreshEmailVerification();
+      }
+      throw error;
+    }
     await reloadReviews();
   };
 
@@ -448,6 +482,14 @@ const FlightSchoolDetailScreen = () => {
         schoolId={schoolId}
         schoolName={school.name}
         onSubmit={handleSubmitReview}
+      />
+
+      <EmailVerificationModal
+        visible={verifyEmailVisible}
+        email={authState.user?.email || ''}
+        onClose={() => setVerifyEmailVisible(false)}
+        onResend={handleResendVerification}
+        onCheckAgain={handleCheckEmailVerified}
       />
 
       <RequestInfoModal

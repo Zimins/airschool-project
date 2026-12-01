@@ -75,7 +75,11 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       onClose();
     } catch (error) {
       console.error('Error submitting review:', error);
-      notify('Failed to submit review. Please try again.');
+      notify(
+        error instanceof Error && error.name === 'ReviewSubmitError'
+          ? error.message
+          : 'Failed to submit review. Please try again.',
+      );
     } finally {
       setSubmitting(false);
     }

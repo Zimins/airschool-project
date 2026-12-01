@@ -15,7 +15,8 @@ import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { theme } from '../styles/theme';
 import { User, UserSession } from '../types/auth';
-import { AuthService } from '../services/AuthService';
+import { AuthService, SUPPORT_EMAIL } from '../services/AuthService';
+import { useAuthActions } from '../context/AuthContext';
 import { usePasswordReset } from '../../App';
 
 interface ProfileSettingsModalProps {
@@ -32,8 +33,12 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
   session,
 }) => {
   const navigation = useNavigation();
+  const authActions = useAuthActions();
   const { isFromPasswordReset, setIsFromPasswordReset } = usePasswordReset();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState('');
+  const [verificationNote, setVerificationNote] = useState('');
+  const [isResending, setIsResending] = useState(false);
   const [showDeleteConfirm, setShowDeleteConfirm] = useState(false);
   const [deleteConfirmEmail, setDeleteConfirmEmail] = useState('');
 
@@ -177,11 +182,27 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     // Show confirmation modal instead of alert
     setShowDeleteConfirm(true);
     setDeleteConfirmEmail('');
+    setDeleteError('');
   };
 
   const handleCancelDelete = () => {
     setShowDeleteConfirm(false);
     setDeleteConfirmEmail('');
+    setDeleteError('');
+  };
+
+  const handleResendVerification = async () => {
+    if (!user?.email) return;
+    setIsResending(true);
+    setVerificationNote('');
+    try {
+      await authActions.resendVerificationEmail(user.email);
+      setVerificationNote(`We sent a verification link to ${user.email}.`);
+    } catch (error: any) {
+      setVerificationNote(error?.message || 'We could not send the verification email. Please try again later.');
+    } finally {
+      setIsResending(false);
+    }
   };
 
   const performDeleteAccount = async () => {
@@ -201,12 +222,11 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
     }
 
     setIsDeleting(true);
+    setDeleteError('');
 
     try {
-      const authService = new AuthService();
-
-      // Delete user account (this also clears the session)
-      await authService.deleteAccount(session);
+      // Deletes the account on the server and signs out (auth state included)
+      await authActions.deleteAccount();
 
       // Close modals
       setShowDeleteConfirm(false);
@@ -214,23 +234,19 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
       // Show success message
       if (Platform.OS === 'web') {
-        window.alert('Your account has been successfully deleted.');
+        window.alert('Your account has been deleted.');
       } else {
-        Alert.alert('Account Deleted', 'Your account has been successfully deleted.');
+        Alert.alert('Account Deleted', 'Your account has been deleted.');
       }
 
       // Navigate to home
       navigation.navigate('Home' as never);
     } catch (error: any) {
       console.error('Delete account error:', error);
-
-      const errorMessage = error.message || 'Failed to delete account. Please try again.';
-
-      if (Platform.OS === 'web') {
-        window.alert(`Error: ${errorMessage}`);
-      } else {
-        Alert.alert('Error', errorMessage);
-      }
+      setDeleteError(
+        error?.message ||
+          `We couldn't delete your account. Please try again, or email ${SUPPORT_EMAIL} from the address on your account.`,
+      );
     } finally {
       setIsDeleting(false);
     }
@@ -334,6 +350,36 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     {user?.last_login ? new Date(user.last_login).toLocaleDateString() : 'Never'}
                   </Text>
                 </View>
+                <View style={styles.infoRow}>
+                  <Text style={styles.infoLabel}>Email:</Text>
+                  <Text
+                    style={[styles.infoValue, user?.emailVerified ? styles.activeStatus : styles.pendingStatus]}
+                    testID="email-verification-status"
+                  >
+                    {user?.emailVerified ? 'Verified' : 'Not verified'}
+                  </Text>
+                </View>
+                {user && !user.emailVerified ? (
+                  <View style={styles.verifyHint}>
+                    <Text style={styles.verifyHintText}>
+                      Verify your email address to write reviews.
+                    </Text>
+                    <TouchableOpacity
+                      onPress={handleResendVerification}
+                      disabled={isResending}
+                      accessibilityRole="button"
+                    >
+                      <Text style={styles.verifyLink}>
+                        {isResending ? 'Sending…' : 'Resend verification email'}
+                      </Text>
+                    </TouchableOpacity>
+                    {verificationNote ? (
+                      <Text style={styles.verifyHintText} accessibilityLiveRegion="polite">
+                        {verificationNote}
+                      </Text>
+                    ) : null}
+                  </View>
+                ) : null}
                 <View style={styles.infoRow}>
                   <Text style={styles.infoLabel}>Account Status:</Text>
                   <Text style={[styles.infoValue, styles.activeStatus]}>
@@ -501,7 +547,8 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             </View>
 
             <Text style={styles.deleteModalText}>
-              This action cannot be undone. All your data including reviews and comments will be permanently deleted.
+              This permanently deletes your account, your profile and every review, community post and comment you
+              have written. You will not be able to sign in again with this account. This cannot be undone.
             </Text>
 
             <Text style={styles.deleteModalConfirmLabel}>
@@ -521,6 +568,20 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 placeholderTextColor={theme.colors.textSecondary}
               />
             </View>
+
+            {deleteError ? (
+              <View style={styles.passwordErrorContainer}>
+                <Ionicons name="alert-circle" size={16} color={theme.colors.error} />
+                <Text style={styles.passwordErrorText} accessibilityRole="alert">
+                  {deleteError}
+                </Text>
+              </View>
+            ) : null}
+
+            <Text style={styles.deleteSupportText}>
+              Can't delete your account here? Email {SUPPORT_EMAIL} from the address on your account and we will
+              delete it for you.
+            </Text>
 
             <View style={styles.deleteModalButtons}>
               <TouchableOpacity
@@ -712,6 +773,30 @@ const styles = StyleSheet.create({
   },
   activeStatus: {
     color: theme.colors.success,
+  },
+  pendingStatus: {
+    color: theme.colors.warning,
+  },
+  verifyHint: {
+    paddingBottom: theme.spacing.sm,
+  },
+  verifyHintText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
+    marginBottom: theme.spacing.xs,
+  },
+  verifyLink: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.primary,
+    fontWeight: '600',
+    marginBottom: theme.spacing.xs,
+  },
+  deleteSupportText: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
+    lineHeight: 20,
+    marginBottom: theme.spacing.lg,
+    textAlign: 'center',
   },
   // Delete confirmation modal styles
   deleteModalOverlay: {

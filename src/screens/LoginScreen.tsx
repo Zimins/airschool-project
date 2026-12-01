@@ -34,6 +34,9 @@ const LoginScreen = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  // Set when sign-in was refused because the address is not confirmed yet.
+  const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
 
   // Handle authentication state changes
   React.useEffect(() => {
@@ -57,6 +60,8 @@ const LoginScreen = () => {
 
     // Clear previous error
     setErrorMessage('');
+    setUnconfirmedEmail(null);
+    setResendState('idle');
 
     if (!email.trim()) {
       console.log('❌ Email is empty');
@@ -84,8 +89,24 @@ const LoginScreen = () => {
       console.error('❌ Login failed:', error.message);
       const errorMsg = error.message || 'Invalid email or password';
       setErrorMessage(errorMsg);
+      if (error?.name === 'EmailNotConfirmedError') {
+        setUnconfirmedEmail(error.email || email.trim());
+      }
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleResendVerification = async () => {
+    if (!unconfirmedEmail) return;
+    setResendState('sending');
+    try {
+      await actions.resendVerificationEmail(unconfirmedEmail, '/login');
+      setResendState('sent');
+      setErrorMessage(`We sent a new verification link to ${unconfirmedEmail}. Open it, then sign in.`);
+    } catch (error: any) {
+      setResendState('idle');
+      setErrorMessage(error?.message || 'We could not send the verification email. Please try again later.');
     }
   };
 
@@ -150,7 +171,22 @@ const LoginScreen = () => {
 
           {errorMessage ? (
             <View style={styles.errorContainer}>
-              <Text style={styles.errorText}>{errorMessage}</Text>
+              <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+                {errorMessage}
+              </Text>
+              {unconfirmedEmail && resendState !== 'sent' ? (
+                <TouchableOpacity
+                  style={styles.resendButton}
+                  onPress={handleResendVerification}
+                  disabled={resendState === 'sending'}
+                  accessibilityRole="button"
+                  testID="resend-verification-button"
+                >
+                  <Text style={styles.forgotPasswordText}>
+                    {resendState === 'sending' ? 'Sending…' : 'Resend verification email'}
+                  </Text>
+                </TouchableOpacity>
+              ) : null}
             </View>
           ) : null}
 
@@ -302,6 +338,11 @@ const styles = StyleSheet.create({
     color: '#c62828',
     fontSize: theme.fontSize.sm,
     textAlign: 'center',
+  },
+  resendButton: {
+    alignSelf: 'center',
+    marginTop: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
   },
   signupContainer: {
     flexDirection: 'row',
