@@ -10,6 +10,8 @@ import {
 import Markdown from 'react-native-markdown-display';
 import { theme } from '../styles/theme';
 import { markdownStyles } from '../styles/markdown';
+import ReportContentMenu from './ReportContentMenu';
+import { ReportTarget } from '../services/ReportService';
 
 interface ContentDetailModalProps {
   visible: boolean;
@@ -21,6 +23,8 @@ interface ContentDetailModalProps {
   date: string;
   /** Markdown source; rendered with the app theme. */
   content: string;
+  /** Shows a "…" menu with Report for user-generated content. */
+  reportTarget?: ReportTarget;
 }
 
 /**
@@ -36,6 +40,7 @@ const ContentDetailModal: React.FC<ContentDetailModalProps> = ({
   author,
   date,
   content,
+  reportTarget,
 }) => (
   <Modal
     visible={visible}
@@ -56,6 +61,11 @@ const ContentDetailModal: React.FC<ContentDetailModalProps> = ({
             <Text style={styles.title}>{title}</Text>
             <Text style={styles.author}>by {author}</Text>
           </View>
+          {reportTarget && (
+            <View style={styles.moreButton}>
+              <ReportContentMenu target={reportTarget} targetNoun="post" onLeave={onClose} />
+            </View>
+          )}
           <TouchableOpacity onPress={onClose} style={styles.closeButton}>
             <Text style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
@@ -118,6 +128,10 @@ const styles = StyleSheet.create({
   author: {
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
+  },
+  moreButton: {
+    marginLeft: theme.spacing.sm,
+    paddingTop: theme.spacing.xs,
   },
   closeButton: {
     padding: theme.spacing.sm,
