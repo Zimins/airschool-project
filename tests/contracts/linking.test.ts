@@ -20,6 +20,8 @@ const ROOT_STACK_ROUTES = [
   'Terms',
   'Privacy',
   'CommunityGuidelines',
+  'CopyrightPolicy',
+  'AccessibilityStatement',
 ] as const;
 
 describe('web linking config', () => {
@@ -33,11 +35,13 @@ describe('web linking config', () => {
     expect(linkingScreens.ForgotPassword).toBe('ForgotPassword');
   });
 
-  it('serves the legal documents at /terms, /privacy and /community-guidelines', () => {
+  it('serves the legal documents at /terms, /privacy, /community-guidelines, /copyright and /accessibility', () => {
     expect(LEGAL_DOCUMENT_PATHS).toEqual({
       terms: '/terms',
       privacy: '/privacy',
       'community-guidelines': '/community-guidelines',
+      copyright: '/copyright',
+      accessibility: '/accessibility',
     });
     for (const slug of Object.keys(LEGAL_DOCUMENT_PATHS) as (keyof typeof LEGAL_DOCUMENT_PATHS)[]) {
       const route = LEGAL_DOCUMENT_ROUTES[slug];

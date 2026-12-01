@@ -1,14 +1,15 @@
 /**
  * Legal Document Service
- * Reads and updates the admin-editable Terms of Service, Privacy Policy and
- * Community Guidelines (table public.legal_documents, migration 029).
+ * Reads and updates the admin-editable Terms of Service, Privacy Policy,
+ * Community Guidelines, Copyright Policy and Accessibility Statement
+ * (table public.legal_documents, migrations 029 and 070).
  */
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 
-/** Display order everywhere (admin tabs, lists). Mirrors the slug check in migration 029. */
-export const LEGAL_DOCUMENT_SLUGS = ['terms', 'privacy', 'community-guidelines'] as const;
+/** Display order everywhere (admin tabs, footer, lists). Mirrors the slug check in migration 070. */
+export const LEGAL_DOCUMENT_SLUGS = ['terms', 'privacy', 'community-guidelines', 'copyright', 'accessibility'] as const;
 
 export type LegalDocumentSlug = (typeof LEGAL_DOCUMENT_SLUGS)[number];
 
@@ -17,6 +18,17 @@ export const LEGAL_DOCUMENT_LABELS: Record<LegalDocumentSlug, string> = {
   terms: 'Terms of Service',
   privacy: 'Privacy Policy',
   'community-guidelines': 'Community Guidelines',
+  copyright: 'Copyright Policy',
+  accessibility: 'Accessibility Statement',
+};
+
+/** Migration that creates (seeds) each document's row, for setup hints. */
+export const LEGAL_DOCUMENT_SEED_MIGRATIONS: Record<LegalDocumentSlug, string> = {
+  terms: '029_legal_documents.sql',
+  privacy: '029_legal_documents.sql',
+  'community-guidelines': '029_legal_documents.sql',
+  copyright: '070_copyright_accessibility_documents.sql',
+  accessibility: '070_copyright_accessibility_documents.sql',
 };
 
 /** Same limits as the normalize_legal_document() trigger in migration 029. */

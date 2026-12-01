@@ -21,6 +21,8 @@ export const linkingScreens: PathConfigMap<RootStackParamList> = {
   Terms: 'terms',
   Privacy: 'privacy',
   CommunityGuidelines: 'community-guidelines',
+  CopyrightPolicy: 'copyright',
+  AccessibilityStatement: 'accessibility',
   FlightSchoolDetail: {
     path: 'school/:schoolId',
     parse: {
@@ -34,6 +36,8 @@ export const LEGAL_DOCUMENT_ROUTES = {
   terms: 'Terms',
   privacy: 'Privacy',
   'community-guidelines': 'CommunityGuidelines',
+  copyright: 'CopyrightPolicy',
+  accessibility: 'AccessibilityStatement',
 } as const satisfies Record<LegalDocumentSlug, keyof RootStackParamList>;
 
 export type LegalDocumentRoute = (typeof LEGAL_DOCUMENT_ROUTES)[LegalDocumentSlug];
@@ -48,4 +52,6 @@ export const LEGAL_DOCUMENT_PATHS: Record<LegalDocumentSlug, string> = {
   terms: '/terms',
   privacy: '/privacy',
   'community-guidelines': '/community-guidelines',
+  copyright: '/copyright',
+  accessibility: '/accessibility',
 };

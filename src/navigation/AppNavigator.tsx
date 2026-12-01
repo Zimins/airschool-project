@@ -25,6 +25,8 @@ export type RootStackParamList = {
   Terms: undefined;
   Privacy: undefined;
   CommunityGuidelines: undefined;
+  CopyrightPolicy: undefined;
+  AccessibilityStatement: undefined;
 };
 
 const Stack = createNativeStackNavigator<RootStackParamList>();
@@ -90,6 +92,16 @@ const AppNavigator = () => {
         name="CommunityGuidelines"
         component={LegalDocumentScreen}
         options={{ title: 'Community Guidelines' }}
+      />
+      <Stack.Screen
+        name="CopyrightPolicy"
+        component={LegalDocumentScreen}
+        options={{ title: 'Copyright Policy' }}
+      />
+      <Stack.Screen
+        name="AccessibilityStatement"
+        component={LegalDocumentScreen}
+        options={{ title: 'Accessibility Statement' }}
       />
     </Stack.Navigator>
   );

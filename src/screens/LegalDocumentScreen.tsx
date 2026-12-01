@@ -33,9 +33,9 @@ const slugForRoute = (routeName: string): LegalDocumentSlug =>
 const legalDocumentService = new LegalDocumentService();
 
 /**
- * Public page behind /terms, /privacy and /community-guidelines. The text
- * lives in the database and is edited from Admin → Legal Documents, so it is
- * fetched on every visit.
+ * Public page behind /terms, /privacy, /community-guidelines, /copyright and
+ * /accessibility. The text lives in the database and is edited from
+ * Admin → Legal Documents, so it is fetched on every visit.
  */
 const LegalDocumentScreen = () => {
   const navigation = useNavigation<NavigationProp>();

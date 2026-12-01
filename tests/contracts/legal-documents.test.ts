@@ -1,9 +1,12 @@
 /**
  * Contract tests for the admin-editable legal documents
- * (Terms of Service, Privacy Policy, Community Guidelines).
+ * (Terms of Service, Privacy Policy, Community Guidelines, Copyright Policy,
+ * Accessibility Statement).
  *
- * - Migration 029 must allow, seed and protect exactly the documents the app
- *   knows about, with the same limits as the client.
+ * - Migrations 029 and 070 together must allow, seed and protect exactly the
+ *   documents the app knows about, with the same limits as the client. 070
+ *   only widens the slug check and seeds rows; 029's RLS, privileges and
+ *   triggers cover the new rows unchanged.
  * - The seeded text must survive the optional write-time sanitizer unchanged
  *   (no HTML, nothing that looks like a javascript:/data:/file: link).
  * - LegalDocumentService must surface a non-admin save as an error instead of
@@ -18,49 +21,88 @@ jest.mock('../../src/lib/supabase', () => ({ supabase: {} }));
 
 import {
   LEGAL_DOCUMENT_LIMITS,
+  LEGAL_DOCUMENT_SEED_MIGRATIONS,
   LEGAL_DOCUMENT_SLUGS,
   LegalDocumentService,
+  LegalDocumentSlug,
   formatLegalDate,
   isValidLegalDate,
   validateLegalDocumentChanges,
 } from '../../src/services/LegalDocumentService';
 
-const migration = readFileSync(join(__dirname, '../../supabase/migrations/029_legal_documents.sql'), 'utf8');
+const MIGRATIONS = {
+  '029': '029_legal_documents.sql',
+  '070': '070_copyright_accessibility_documents.sql',
+} as const;
+type MigrationId = keyof typeof MIGRATIONS;
+
+const sources: Record<MigrationId, string> = {
+  '029': readFileSync(join(__dirname, '../../supabase/migrations', MIGRATIONS['029']), 'utf8'),
+  '070': readFileSync(join(__dirname, '../../supabase/migrations', MIGRATIONS['070']), 'utf8'),
+};
 
 /** SQL with comments removed, so checks only look at statements. */
-const statements = migration.replace(/--[^\n]*/g, '');
+const statementsOf = (id: MigrationId) => sources[id].replace(/--[^\n]*/g, '');
+const statements = statementsOf('029');
 
-const SEEDS = [
-  { slug: 'terms', tag: 'terms', title: 'Terms of Service and User Agreement' },
-  { slug: 'privacy', tag: 'privacy', title: 'Privacy Policy' },
-  { slug: 'community-guidelines', tag: 'community_guidelines', title: 'Community Guidelines' },
+const SEEDS: { slug: LegalDocumentSlug; tag: string; title: string; migration: MigrationId }[] = [
+  { slug: 'terms', tag: 'terms', title: 'Terms of Service and User Agreement', migration: '029' },
+  { slug: 'privacy', tag: 'privacy', title: 'Privacy Policy', migration: '029' },
+  { slug: 'community-guidelines', tag: 'community_guidelines', title: 'Community Guidelines', migration: '029' },
+  { slug: 'copyright', tag: 'copyright', title: 'Copyright Policy', migration: '070' },
+  { slug: 'accessibility', tag: 'accessibility', title: 'Accessibility Statement', migration: '070' },
 ];
 
-const seedBody = (tag: string): string => {
-  const match = migration.match(new RegExp(`\\$${tag}\\$\\n([\\s\\S]*?)\\n\\$${tag}\\$`));
-  if (!match) throw new Error(`No $${tag}$ block in migration 029`);
+const seedBody = (migration: MigrationId, tag: string): string => {
+  const match = sources[migration].match(new RegExp(`\\$${tag}\\$\\n([\\s\\S]*?)\\n\\$${tag}\\$`));
+  if (!match) throw new Error(`No $${tag}$ block in migration ${migration}`);
   return match[1];
 };
 
-describe('legal documents migration (029)', () => {
-  it('allows exactly the slugs the app uses', () => {
-    const check = statements.match(/CHECK \(slug IN \(([^)]*)\)\)/);
-    expect(check).not.toBeNull();
-    const slugs = check![1].split(',').map((s) => s.trim().replace(/'/g, ''));
-    expect(slugs).toEqual([...LEGAL_DOCUMENT_SLUGS]);
+const slugCheck = (id: MigrationId): string[] => {
+  const check = statementsOf(id).match(/CHECK \(slug IN \(([^)]*)\)\)/);
+  if (!check) throw new Error(`No slug check in migration ${id}`);
+  return check[1].split(',').map((s) => s.trim().replace(/'/g, ''));
+};
+
+describe('legal documents migrations (029, 070)', () => {
+  it('allows exactly the slugs the app uses once 070 has run', () => {
+    // 070 is the latest migration that sets the check, so it must list every slug.
+    expect(slugCheck('070')).toEqual([...LEGAL_DOCUMENT_SLUGS]);
+    // 029 is unchanged: it allows only its own three documents.
+    expect(slugCheck('029')).toEqual(SEEDS.filter((s) => s.migration === '029').map((s) => s.slug));
   });
 
   it('seeds every document without overwriting edited text', () => {
     expect(SEEDS.map((s) => s.slug)).toEqual([...LEGAL_DOCUMENT_SLUGS]);
-    for (const { slug, tag, title } of SEEDS) {
-      expect(statements).toContain(`('${slug}', '${title}', $${tag}$`);
-      expect(seedBody(tag).trim().length).toBeGreaterThan(1000);
+    for (const { slug, tag, title, migration } of SEEDS) {
+      expect(statementsOf(migration)).toContain(`('${slug}', '${title}', $${tag}$`);
+      expect(seedBody(migration, tag).trim().length).toBeGreaterThan(1000);
     }
-    expect(statements).toMatch(/ON CONFLICT \(slug\) DO NOTHING;\s*$/);
+    for (const id of Object.keys(MIGRATIONS) as MigrationId[]) {
+      expect(statementsOf(id)).toMatch(/ON CONFLICT \(slug\) DO NOTHING;\s*$/);
+    }
   });
 
-  it.each(SEEDS)('seeds $slug text that a sanitizer would leave unchanged', ({ tag }) => {
-    const body = seedBody(tag);
+  it('points the admin setup hint at the migration that seeds each document', () => {
+    for (const { slug, migration } of SEEDS) {
+      expect(LEGAL_DOCUMENT_SEED_MIGRATIONS[slug]).toBe(MIGRATIONS[migration]);
+    }
+  });
+
+  it('070 only widens the slug check and seeds rows, so 029 still governs access', () => {
+    const sql = statementsOf('070');
+    expect(sql).not.toMatch(/\b(CREATE|DROP|ALTER) POLICY\b/);
+    expect(sql).not.toMatch(/\b(GRANT|REVOKE)\b/);
+    expect(sql).not.toMatch(/ROW LEVEL SECURITY|CREATE (OR REPLACE )?(FUNCTION|TRIGGER)|DROP TRIGGER/);
+    expect(sql).not.toMatch(/\b(UPDATE|DELETE FROM|TRUNCATE)\s+public\.legal_document/);
+    // Requires 029's table instead of creating an unprotected one.
+    expect(sql).not.toMatch(/CREATE TABLE/);
+    expect(sql).toContain("to_regclass('public.legal_documents') IS NULL");
+  });
+
+  it.each(SEEDS)('seeds $slug text that a sanitizer would leave unchanged', ({ migration, tag }) => {
+    const body = seedBody(migration, tag);
     // Mirrors the Markdown sanitizer rules: tag-like "<" and unsafe schemes.
     expect(body).not.toMatch(/<(?!(https?|mailto):[^>\s]+>)(?=[A-Za-z/!?])/);
     expect(body).not.toMatch(/(^|[^a-z0-9])(javascript|vbscript|livescript|mocha|data|file)\s*:/i);
@@ -177,11 +219,18 @@ describe('LegalDocumentService', () => {
 
   it('lists the documents in display order and ignores unknown rows', async () => {
     const { client } = fakeClient({
-      data: [row('privacy'), row('unknown'), row('community-guidelines'), row('terms')],
+      data: [
+        row('accessibility'),
+        row('privacy'),
+        row('unknown'),
+        row('copyright'),
+        row('community-guidelines'),
+        row('terms'),
+      ],
       error: null,
     });
     const docs = await new LegalDocumentService(client).getAllDocuments();
-    expect(docs.map((d) => d.slug)).toEqual(['terms', 'privacy', 'community-guidelines']);
+    expect(docs.map((d) => d.slug)).toEqual(['terms', 'privacy', 'community-guidelines', 'copyright', 'accessibility']);
   });
 
   it('saves the changes to the requested document and returns the stored row', async () => {
