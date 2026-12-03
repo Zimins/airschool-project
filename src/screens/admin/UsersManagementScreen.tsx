@@ -12,6 +12,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../styles/theme';
 import { supabase } from '../../lib/supabase';
+import { Heading, pressedProps } from '../../components/a11y';
 
 interface User {
   id: string;
@@ -110,12 +111,13 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
+      // Dark enough for 4.5:1 text contrast on their own 12% tint.
       case 'admin':
-        return '#ef4444';
+        return '#b91c1c';
       case 'user':
-        return '#10b981';
+        return '#047857';
       default:
-        return '#6b7280';
+        return '#4b5563';
     }
   };
 
@@ -123,11 +125,23 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
     <View style={styles.container}>
       {/* Header */}
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={onBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back to dashboard"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Users Management</Text>
-        <TouchableOpacity onPress={fetchUsers} style={styles.refreshButton}>
+        <Heading level={1} style={styles.title}>
+          Users Management
+        </Heading>
+        <TouchableOpacity
+          onPress={fetchUsers}
+          style={styles.refreshButton}
+          accessibilityRole="button"
+          accessibilityLabel="Refresh users"
+        >
           <Ionicons name="refresh" size={24} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
@@ -139,8 +153,10 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
           <TextInput
             style={styles.searchInput}
             placeholder="Search by email or ID..."
+            placeholderTextColor={theme.colors.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
+            accessibilityLabel="Search users"
           />
         </View>
 
@@ -157,6 +173,8 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
                 selectedRole === role && styles.roleChipActive,
               ]}
               onPress={() => setSelectedRole(role)}
+              accessibilityRole="button"
+              {...pressedProps(selectedRole === role)}
             >
               <Text style={[
                 styles.roleChipText,
@@ -194,7 +212,12 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
       {/* Users List */}
       <ScrollView style={styles.content}>
         {loading ? (
-          <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }} />
+          <ActivityIndicator
+            size="large"
+            color={theme.colors.primary}
+            style={{ marginTop: 50 }}
+            accessibilityLabel="Loading users"
+          />
         ) : filteredUsers.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="people-outline" size={64} color={theme.colors.textSecondary} />
@@ -214,9 +237,19 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
                 </View>
                 <View style={styles.userInfo}>
                   <View style={styles.userNameRow}>
-                    <Text style={styles.userEmail}>{user.email}</Text>
+                    <Heading level={2} style={styles.userEmail}>
+                      {user.email}
+                    </Heading>
                     {user.email_confirmed_at && (
-                      <Ionicons name="checkmark-circle" size={16} color="#10b981" style={{ marginLeft: 6 }} />
+                      <Ionicons
+                        name="checkmark-circle"
+                        size={16}
+                        color="#047857"
+                        style={{ marginLeft: 6 }}
+                        role="img"
+                        aria-hidden={false}
+                        accessibilityLabel="Email verified"
+                      />
                     )}
                   </View>
                   <Text style={styles.userId}>ID: {user.id.substring(0, 8)}...</Text>
@@ -243,14 +276,14 @@ const UsersManagementScreen: React.FC<UsersManagementScreenProps> = ({ onBack })
 
                 {user.email_confirmed_at ? (
                   <View style={styles.detailRow}>
-                    <Ionicons name="shield-checkmark-outline" size={16} color="#10b981" />
-                    <Text style={[styles.detailLabel, { color: '#10b981' }]}>Email Verified</Text>
+                    <Ionicons name="shield-checkmark-outline" size={16} color="#047857" />
+                    <Text style={[styles.detailLabel, { color: '#047857' }]}>Email Verified</Text>
                     <Text style={styles.detailValue}>{formatDate(user.email_confirmed_at)}</Text>
                   </View>
                 ) : (
                   <View style={styles.detailRow}>
-                    <Ionicons name="alert-circle-outline" size={16} color="#f59e0b" />
-                    <Text style={[styles.detailLabel, { color: '#f59e0b' }]}>Email Not Verified</Text>
+                    <Ionicons name="alert-circle-outline" size={16} color="#b45309" />
+                    <Text style={[styles.detailLabel, { color: '#b45309' }]}>Email Not Verified</Text>
                   </View>
                 )}
               </View>

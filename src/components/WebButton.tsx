@@ -25,9 +25,25 @@ const WebButton: React.FC<WebButtonProps> = ({
     }
   };
 
+  // A <div> is not a button: give it the role, a Tab stop and Enter/Space.
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      if (!disabled && !loading) {
+        onPress();
+      }
+    }
+  };
+
   return (
     <div
+      role="button"
+      tabIndex={disabled ? -1 : 0}
+      aria-disabled={disabled || loading || undefined}
+      aria-busy={loading || undefined}
+      aria-label={title}
       onClick={handleClick}
+      onKeyDown={handleKeyDown}
       style={{
         ...styles.button,
         ...style,
@@ -36,7 +52,7 @@ const WebButton: React.FC<WebButtonProps> = ({
       }}
     >
       {loading ? (
-        <ActivityIndicator color="white" />
+        <ActivityIndicator color="white" accessibilityLabel="Loading" />
       ) : (
         <Text style={[styles.text, textStyle]}>{title}</Text>
       )}

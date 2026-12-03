@@ -9,6 +9,7 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { FlightSchool } from '../data/mockData';
 import { theme } from '../styles/theme';
+import { VisuallyHidden } from './a11y';
 
 interface FlightSchoolCardProps {
   school: FlightSchool;
@@ -32,7 +33,8 @@ const FlightSchoolCard: React.FC<FlightSchoolCardProps> = ({ school, onPress }) 
           key={index}
           name={name}
           size={16}
-          color={filled ? theme.colors.warning : theme.colors.textSecondary}
+          // Decorative (the rating is also given as text), so the bright amber is fine.
+          color={filled ? '#f59e0b' : theme.colors.textSecondary}
         />
       );
     });
@@ -44,7 +46,6 @@ const FlightSchoolCard: React.FC<FlightSchoolCardProps> = ({ school, onPress }) 
       onPress={() => onPress(school.id)}
       activeOpacity={0.95}
       accessibilityRole="button"
-      accessibilityLabel={`${school.name}, ${school.location}, rated ${school.rating.toFixed(1)} out of 5 from ${school.reviewCount} reviews`}
     >
       <View style={styles.content}>
         <View style={styles.header}>
@@ -62,8 +63,11 @@ const FlightSchoolCard: React.FC<FlightSchoolCardProps> = ({ school, onPress }) 
         <View style={styles.statsContainer}>
           <View style={styles.ratingContainer}>
             <View style={styles.stars}>{renderStars(school.rating)}</View>
+            <VisuallyHidden>Rated</VisuallyHidden>
             <Text style={styles.ratingText}>{school.rating.toFixed(1)}</Text>
+            <VisuallyHidden>out of 5,</VisuallyHidden>
             <Text style={styles.reviewCount}>({school.reviewCount})</Text>
+            <VisuallyHidden>{school.reviewCount === 1 ? 'review' : 'reviews'}</VisuallyHidden>
           </View>
           
           <View style={styles.tagsContainer}>

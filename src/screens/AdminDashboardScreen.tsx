@@ -8,6 +8,7 @@ import {
   Platform,
   Alert,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { useNavigation, useRoute, RouteProp } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
@@ -23,6 +24,7 @@ import CommunityPostsManagementScreen from './admin/CommunityPostsManagementScre
 import LegalDocumentsManagementScreen from './admin/LegalDocumentsManagementScreen';
 import ReportsManagementScreen from './admin/ReportsManagementScreen';
 import { reportService } from '../services/ReportService';
+import { Heading } from '../components/a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Admin'>;
 type AdminRouteProp = RouteProp<RootStackParamList, 'Admin'>;
@@ -43,6 +45,10 @@ const AdminDashboardScreen = () => {
     openReports: 0,
   });
   const isAdmin = state.isAuthenticated && state.session?.role === 'admin';
+  const { width } = useWindowDimensions();
+  // Narrow windows (e.g. a laptop at 200% zoom) get an icon-only sidebar so
+  // the management screens keep enough room.
+  const compactSidebar = width < 800;
 
   // Initialize Supabase client
 
@@ -156,13 +162,18 @@ const AdminDashboardScreen = () => {
         return (
           <View style={styles.mainContent}>
             <View style={styles.header}>
-              <Text style={styles.headerTitle}>Dashboard</Text>
+              <Heading level={1} style={styles.headerTitle}>Dashboard</Heading>
               <Text style={styles.welcomeText}>Welcome back, Admin!</Text>
             </View>
 
             <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
               {loading ? (
-                <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }} />
+                <ActivityIndicator
+                  size="large"
+                  color={theme.colors.primary}
+                  style={{ marginTop: 50 }}
+                  accessibilityLabel="Loading statistics"
+                />
               ) : (
                 <View style={styles.statsGrid}>
                   {statsCards.map((stat, index) => (
@@ -193,57 +204,80 @@ const AdminDashboardScreen = () => {
       {/* Sidebar for web, header for mobile */}
       {Platform.OS === 'web' ? (
         <>
-          <View style={styles.sidebar}>
-            <View style={styles.sidebarHeader}>
-              <Ionicons name="shield-checkmark" size={40} color="#ffffff" />
-              <Text style={styles.sidebarTitle}>Admin Panel</Text>
-              <Text style={styles.userEmail}>{state.session?.email}</Text>
+          {/* Scrolls when the window is short (e.g. 200% zoom), instead of the items overlapping. */}
+          <ScrollView
+            style={[styles.sidebar, compactSidebar && styles.sidebarCompact]}
+            contentContainerStyle={[styles.sidebarContent, compactSidebar && styles.sidebarContentCompact]}
+            role="navigation"
+            accessibilityLabel="Admin"
+          >
+            <View style={[styles.sidebarHeader, compactSidebar && styles.sidebarHeaderCompact]}>
+              <Ionicons name="shield-checkmark" size={compactSidebar ? 28 : 40} color="#ffffff" />
+              {!compactSidebar && (
+                <>
+                  <Text style={styles.sidebarTitle}>Admin Panel</Text>
+                  <Text style={styles.userEmail}>{state.session?.email}</Text>
+                </>
+              )}
             </View>
 
             <View style={styles.menuItems}>
-              {menuItems.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={[
-                    styles.menuItem,
-                    selectedMenu === item.id && styles.menuItemActive,
-                  ]}
-                  onPress={() => handleMenuPress(item.id)}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={20}
-                    color={selectedMenu === item.id ? '#ffffff' : 'rgba(255,255,255,0.8)'}
-                  />
-                  <Text
+              {menuItems.map((item) => {
+                const active = selectedMenu === item.id;
+                return (
+                  <TouchableOpacity
+                    key={item.id}
                     style={[
-                      styles.menuItemText,
-                      selectedMenu === item.id && styles.menuItemTextActive,
+                      styles.menuItem,
+                      compactSidebar && styles.menuItemCompact,
+                      active && styles.menuItemActive,
                     ]}
+                    onPress={() => handleMenuPress(item.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={compactSidebar ? item.label : undefined}
+                    {...(active ? ({ 'aria-current': 'page' } as {}) : {})}
                   >
-                    {item.label}
-                  </Text>
-                </TouchableOpacity>
-              ))}
+                    <Ionicons
+                      name={item.icon as any}
+                      size={20}
+                      color={active ? '#ffffff' : 'rgba(255,255,255,0.8)'}
+                    />
+                    {!compactSidebar && (
+                      <Text style={[styles.menuItemText, active && styles.menuItemTextActive]}>
+                        {item.label}
+                      </Text>
+                    )}
+                  </TouchableOpacity>
+                );
+              })}
             </View>
 
             <View style={styles.sidebarFooter}>
               <TouchableOpacity
-                style={styles.homeButton}
+                style={[styles.homeButton, compactSidebar && styles.menuItemCompact]}
                 onPress={() => navigation.navigate('Home')}
+                accessibilityRole="button"
+                accessibilityLabel={compactSidebar ? 'Go to Main Page' : undefined}
               >
                 <Ionicons name="home-outline" size={20} color="rgba(255,255,255,0.8)" />
-                <Text style={styles.homeButtonText}>Go to Main Page</Text>
+                {!compactSidebar && <Text style={styles.homeButtonText}>Go to Main Page</Text>}
               </TouchableOpacity>
 
-              <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
+              <TouchableOpacity
+                style={[styles.signOutButton, compactSidebar && styles.menuItemCompact]}
+                onPress={handleSignOut}
+                accessibilityRole="button"
+                accessibilityLabel={compactSidebar ? 'Sign Out' : undefined}
+              >
                 <Ionicons name="log-out-outline" size={20} color="rgba(255,255,255,0.8)" />
-                <Text style={styles.signOutText}>Sign Out</Text>
+                {!compactSidebar && <Text style={styles.signOutText}>Sign Out</Text>}
               </TouchableOpacity>
             </View>
-          </View>
+          </ScrollView>
 
-          {renderContent()}
+          <View role="main" style={styles.main}>
+            {renderContent()}
+          </View>
         </>
       ) : (
         // Mobile layout
@@ -251,11 +285,11 @@ const AdminDashboardScreen = () => {
           <View style={styles.mobileHeader}>
             <View style={styles.mobileHeaderTop}>
               <Ionicons name="shield-checkmark" size={32} color={theme.colors.primary} />
-              <TouchableOpacity onPress={handleSignOut}>
+              <TouchableOpacity onPress={handleSignOut} accessibilityRole="button" accessibilityLabel="Sign Out">
                 <Ionicons name="log-out-outline" size={24} color={theme.colors.text} />
               </TouchableOpacity>
             </View>
-            <Text style={styles.mobileTitle}>Admin Dashboard</Text>
+            <Heading level={1} style={styles.mobileTitle}>Admin Dashboard</Heading>
             <Text style={styles.mobileEmail}>{state.session?.email}</Text>
           </View>
 
@@ -265,6 +299,7 @@ const AdminDashboardScreen = () => {
                 key={item.id}
                 style={styles.mobileMenuItem}
                 onPress={() => handleMenuPress(item.id)}
+                accessibilityRole="button"
               >
                 <Ionicons name={item.icon as any} size={28} color={theme.colors.primary} />
                 <Text style={styles.mobileMenuText}>{item.label}</Text>
@@ -274,7 +309,7 @@ const AdminDashboardScreen = () => {
 
           <View style={styles.mobileStats}>
             {loading ? (
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading statistics" />
             ) : (
               statsCards.map((stat, index) => (
                 <View key={index} style={styles.mobileStatCard}>
@@ -299,8 +334,25 @@ const styles = StyleSheet.create({
   },
   sidebar: {
     width: 250,
+    flexGrow: 0,
     backgroundColor: '#1e293b',
+  },
+  sidebarContent: {
+    flexGrow: 1,
     padding: 20,
+  },
+  sidebarCompact: {
+    width: 64,
+  },
+  sidebarContentCompact: {
+    paddingHorizontal: 8,
+  },
+  sidebarHeaderCompact: {
+    marginBottom: 16,
+    paddingBottom: 12,
+  },
+  main: {
+    flex: 1,
   },
   sidebarHeader: {
     alignItems: 'center',
@@ -321,7 +373,8 @@ const styles = StyleSheet.create({
     marginTop: 5,
   },
   menuItems: {
-    flex: 1,
+    flexGrow: 1,
+    flexShrink: 0,
   },
   menuItem: {
     flexDirection: 'row',
@@ -329,6 +382,10 @@ const styles = StyleSheet.create({
     padding: 12,
     borderRadius: 8,
     marginBottom: 5,
+  },
+  menuItemCompact: {
+    justifyContent: 'center',
+    paddingHorizontal: 0,
   },
   menuItemActive: {
     backgroundColor: 'rgba(59, 130, 246, 0.2)',

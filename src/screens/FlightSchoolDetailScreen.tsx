@@ -6,6 +6,7 @@ import {
   ScrollView,
   Image,
   TouchableOpacity,
+  Pressable,
   FlatList,
   Dimensions,
   Platform,
@@ -27,6 +28,7 @@ import RequestInfoModal from '../components/RequestInfoModal';
 import { FlightSchoolService, ReviewSubmitError } from '../services/FlightSchoolService';
 import { FlightSchool, Review } from '../types/flightSchool';
 import { useAuth } from '../context/AuthContext';
+import { Heading, VisuallyHidden, activateOnSpace, dialogProps } from '../components/a11y';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FlightSchoolDetail'>;
 
@@ -56,6 +58,11 @@ const FlightSchoolDetailScreen = () => {
   useEffect(() => {
     loadSchoolData();
   }, [schoolId]);
+
+  // Page title: "<school name> | Preflightnet".
+  useEffect(() => {
+    if (school?.name) navigation.setOptions({ title: school.name });
+  }, [navigation, school?.name]);
 
   const loadSchoolData = async () => {
     console.log('🔄 Loading school data for ID:', schoolId);
@@ -203,21 +210,22 @@ const FlightSchoolDetailScreen = () => {
 
   if (isLoading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
-        <Text style={styles.loadingText}>Loading school details...</Text>
+      <View style={styles.loadingContainer} role="main" aria-busy>
+        <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading" />
+        <Text style={styles.loadingText} role="status">Loading school details...</Text>
       </View>
     );
   }
 
   if (error || !school) {
     return (
-      <View style={styles.errorContainer}>
+      <View style={styles.errorContainer} role="main">
         <Ionicons name="warning-outline" size={48} color={theme.colors.error} />
-        <Text style={styles.errorText}>{error || 'School not found'}</Text>
+        <Heading level={1} style={styles.errorText}>{error || 'School not found'}</Heading>
         <TouchableOpacity
           style={styles.retryButton}
           onPress={() => navigation.goBack()}
+          accessibilityRole="button"
         >
           <Ionicons name="arrow-back" size={20} color="white" />
           <Text style={styles.retryButtonText}>Go Back</Text>
@@ -249,11 +257,11 @@ const FlightSchoolDetailScreen = () => {
       case 'programs':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.sectionTitle}>Available Programs</Text>
+            <Heading level={2} style={styles.sectionTitle}>Available Programs</Heading>
             {school.programs.length > 0 ? (
               school.programs.map((program) => (
                 <View key={program.id} style={styles.programCard}>
-                  <Text style={styles.programName}>{program.name}</Text>
+                  <Heading level={3} style={styles.programName}>{program.name}</Heading>
                   <Text style={styles.programDuration}>Duration: {program.duration}</Text>
                   <Text style={styles.programDescription}>{program.description}</Text>
                 </View>
@@ -273,16 +281,18 @@ const FlightSchoolDetailScreen = () => {
       case 'facilities':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.sectionTitle}>Facility Gallery</Text>
+            <Heading level={2} style={styles.sectionTitle}>Facility Gallery</Heading>
             {school.gallery.length > 0 ? (
               <FlatList
                 horizontal
                 data={school.gallery}
                 keyExtractor={(_, index) => index.toString()}
                 renderItem={({ item, index }) => (
-                  <TouchableOpacity onPress={() => setSelectedImageIndex(index)}>
-                    <Image source={{ uri: item }} style={styles.galleryImage} />
-                  </TouchableOpacity>
+                  <Image
+                    source={{ uri: item }}
+                    style={styles.galleryImage}
+                    accessibilityLabel={`Facility photo ${index + 1} of ${school.gallery.length}`}
+                  />
                 )}
                 showsHorizontalScrollIndicator={false}
               />
@@ -301,7 +311,7 @@ const FlightSchoolDetailScreen = () => {
       case 'location':
         return (
           <View style={styles.tabContent}>
-            <Text style={styles.sectionTitle}>Location Information</Text>
+            <Heading level={2} style={styles.sectionTitle}>Location Information</Heading>
             <View style={styles.contactInfo}>
               <Text style={styles.contactLabel}>Address:</Text>
               <Text style={[styles.contactValue, !school.contact.address?.trim() && styles.contactValueMuted]}>
@@ -335,10 +345,11 @@ const FlightSchoolDetailScreen = () => {
         return (
           <View style={styles.tabContent}>
             <View style={styles.reviewHeader}>
-              <Text style={styles.sectionTitle}>Reviews</Text>
+              <Heading level={2} style={styles.sectionTitle}>Reviews</Heading>
               <TouchableOpacity
                 style={styles.writeReviewButton}
                 onPress={handleWriteReviewClick}
+                accessibilityRole="button"
               >
                 <Text style={styles.writeReviewButtonText}>Write Review</Text>
               </TouchableOpacity>
@@ -346,14 +357,21 @@ const FlightSchoolDetailScreen = () => {
             
             <View style={styles.ratingOverview}>
               <View style={styles.ratingLeft}>
+                <VisuallyHidden>Average rating</VisuallyHidden>
                 <Text style={styles.ratingNumber}>{school.rating}</Text>
-                <Text style={styles.ratingStars}>{renderStars(school.rating)}</Text>
+                <VisuallyHidden>out of 5</VisuallyHidden>
+                <Text style={styles.ratingStars} aria-hidden>{renderStars(school.rating)}</Text>
                 <Text style={styles.totalReviews}>{school.reviewCount} reviews</Text>
               </View>
               
               <View style={styles.ratingDistribution}>
                 {[5, 4, 3, 2, 1].map((star) => (
-                  <View key={star} style={styles.ratingBar}>
+                  <View
+                    key={star}
+                    style={styles.ratingBar}
+                    role="img"
+                    accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'}: ${ratingDistribution[star as keyof typeof ratingDistribution]} reviews`}
+                  >
                     <Text style={styles.ratingBarLabel}>{star}</Text>
                     <View style={styles.ratingBarContainer}>
                       <View
@@ -391,23 +409,30 @@ const FlightSchoolDetailScreen = () => {
   };
 
   return (
-    <View style={styles.screen}>
-    <ScrollView style={styles.container} showsVerticalScrollIndicator={false}>
+    <View style={styles.screen} role="main">
+    <ScrollView
+      style={styles.container}
+      // Room below the content for the floating button, so nothing stays hidden under it (e.g. at 200% zoom).
+      contentContainerStyle={styles.containerContent}
+      showsVerticalScrollIndicator={false}
+    >
       {/* Hero Section */}
       <View style={styles.heroSection}>
         {school.image ? (
-          <Image source={{ uri: school.image }} style={styles.heroImage} />
+          <Image source={{ uri: school.image }} style={styles.heroImage} accessibilityLabel={`Photo of ${school.name}`} />
         ) : (
           <View style={[styles.heroImage, styles.heroImagePlaceholder]}>
             <Ionicons name="airplane-outline" size={56} color="rgba(255,255,255,0.85)" />
           </View>
         )}
         <View style={styles.heroOverlay}>
-          <Text style={styles.schoolName}>{school.name}</Text>
+          <Heading level={1} style={styles.schoolName}>{school.name}</Heading>
           <View style={styles.heroInfo}>
-            <Text style={styles.heroRating}>
-              {renderStars(school.rating)} {school.rating}
-            </Text>
+            <View role="img" accessibilityLabel={`Rated ${school.rating} out of 5`}>
+              <Text style={styles.heroRating} aria-hidden>
+                {renderStars(school.rating)} {school.rating}
+              </Text>
+            </View>
             <Text style={styles.heroLocation}>{school.location}</Text>
           </View>
         </View>
@@ -431,20 +456,28 @@ const FlightSchoolDetailScreen = () => {
 
       {/* Tabs */}
       <View style={styles.tabContainer}>
-        <ScrollView horizontal showsHorizontalScrollIndicator={false}>
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          role="tablist"
+          accessibilityLabel="School information"
+          // Room for the keyboard focus ring, which the scroll view would clip.
+          contentContainerStyle={styles.tabList}
+        >
           {[
             { id: 'programs', label: 'Programs' },
             { id: 'facilities', label: 'Facilities' },
             { id: 'location', label: 'Location' },
             { id: 'reviews', label: 'Reviews' },
           ].map((tab) => (
-            <TouchableOpacity
+            <Pressable
               key={tab.id}
-              style={[styles.tab, activeTab === tab.id && styles.activeTab]}
+              nativeID={`school-tab-${tab.id}`}
+              style={({ pressed }) => [styles.tab, activeTab === tab.id && styles.activeTab, pressed && styles.pressed]}
               onPress={() => setActiveTab(tab.id)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: activeTab === tab.id }}
-              accessibilityLabel={`${tab.label} tab`}
+              role="tab"
+              aria-selected={activeTab === tab.id}
+              {...activateOnSpace(() => setActiveTab(tab.id))}
             >
               <Text
                 style={[
@@ -454,13 +487,15 @@ const FlightSchoolDetailScreen = () => {
               >
                 {tab.label}
               </Text>
-            </TouchableOpacity>
+            </Pressable>
           ))}
         </ScrollView>
       </View>
 
       {/* Tab Content */}
-      {renderTabContent()}
+      <View role="tabpanel" aria-labelledby={`school-tab-${activeTab}`}>
+        {renderTabContent()}
+      </View>
     </ScrollView>
 
       {/* Request more information — contact sheet for members, login prompt for guests */}
@@ -510,11 +545,14 @@ const FlightSchoolDetailScreen = () => {
         transparent
         animationType="fade"
         onRequestClose={() => setLoginRequiredModalVisible(false)}
+        {...dialogProps({ labelledBy: 'school-login-required-title' })}
       >
         <View style={styles.loginModalOverlay}>
           <View style={styles.loginModalContainer}>
             <Ionicons name="lock-closed-outline" size={48} color={theme.colors.primary} />
-            <Text style={styles.loginModalTitle}>Login Required</Text>
+            <Heading level={2} nativeID="school-login-required-title" style={styles.loginModalTitle}>
+              Login Required
+            </Heading>
             <Text style={styles.loginModalMessage}>
               {loginRequiredAction === 'review'
                 ? 'You need to be logged in to write a review.'
@@ -524,6 +562,7 @@ const FlightSchoolDetailScreen = () => {
               <TouchableOpacity
                 style={[styles.loginModalButton, styles.loginModalCancelButton]}
                 onPress={() => setLoginRequiredModalVisible(false)}
+                accessibilityRole="button"
               >
                 <Text style={styles.loginModalCancelText}>Cancel</Text>
               </TouchableOpacity>
@@ -533,6 +572,7 @@ const FlightSchoolDetailScreen = () => {
                   setLoginRequiredModalVisible(false);
                   navigation.navigate('Login' as never);
                 }}
+                accessibilityRole="button"
               >
                 <Text style={styles.loginModalLoginText}>Login</Text>
               </TouchableOpacity>
@@ -552,6 +592,9 @@ const styles = StyleSheet.create({
   container: {
     flex: 1,
     backgroundColor: theme.colors.background,
+  },
+  containerContent: {
+    paddingBottom: 96,
   },
   requestInfoButton: {
     position: 'absolute',
@@ -671,7 +714,8 @@ const styles = StyleSheet.create({
     bottom: 0,
     left: 0,
     right: 0,
-    backgroundColor: 'rgba(0, 0, 0, 0.5)',
+    // Dark enough for white text over any photo (WCAG 1.4.3).
+    backgroundColor: 'rgba(0, 0, 0, 0.65)',
     padding: theme.spacing.lg,
   },
   schoolName: {
@@ -682,11 +726,12 @@ const styles = StyleSheet.create({
   },
   heroInfo: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.spacing.md,
   },
   heroRating: {
-    color: theme.colors.secondary,
+    color: '#fcd34d',
     fontSize: theme.fontSize.lg,
   },
   heroLocation: {
@@ -695,12 +740,18 @@ const styles = StyleSheet.create({
   },
   tabContainer: {
     backgroundColor: theme.colors.surface,
-    paddingVertical: theme.spacing.sm,
+    paddingVertical: theme.spacing.xs,
     ...theme.shadow.sm,
+  },
+  tabList: {
+    padding: theme.spacing.xs,
   },
   tab: {
     paddingHorizontal: theme.spacing.lg,
     paddingVertical: theme.spacing.sm,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   activeTab: {
     borderBottomWidth: 2,
@@ -835,7 +886,7 @@ const styles = StyleSheet.create({
   },
   ratingStars: {
     fontSize: theme.fontSize.lg,
-    color: theme.colors.secondary,
+    color: theme.colors.warning,
     marginVertical: theme.spacing.xs,
   },
   totalReviews: {

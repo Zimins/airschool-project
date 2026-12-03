@@ -14,6 +14,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../styles/theme';
 import { AppSettingsService, AppSetting } from '../../services/AppSettingsService';
 import { useAppSettings } from '../../context/AppSettingsContext';
+import { Heading, fieldA11yProps } from '../../components/a11y';
 
 interface SettingsManagementScreenProps {
   onBack: () => void;
@@ -131,13 +132,20 @@ const SettingsManagementScreen: React.FC<SettingsManagementScreenProps> = ({ onB
     return (
       <View style={styles.container}>
         <View style={styles.header}>
-          <TouchableOpacity onPress={onBack} style={styles.backButton}>
+          <TouchableOpacity
+            onPress={onBack}
+            style={styles.backButton}
+            accessibilityRole="button"
+            accessibilityLabel="Back to dashboard"
+          >
             <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
           </TouchableOpacity>
-          <Text style={styles.headerTitle}>App Settings</Text>
+          <Heading level={1} style={styles.headerTitle}>
+            App Settings
+          </Heading>
         </View>
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading settings" />
           <Text style={styles.loadingText}>Loading settings...</Text>
         </View>
       </View>
@@ -147,10 +155,17 @@ const SettingsManagementScreen: React.FC<SettingsManagementScreenProps> = ({ onB
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={onBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back to dashboard"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>App Settings</Text>
+        <Heading level={1} style={styles.headerTitle}>
+          App Settings
+        </Heading>
       </View>
 
       <ScrollView style={styles.content} showsVerticalScrollIndicator={false}>
@@ -165,7 +180,9 @@ const SettingsManagementScreen: React.FC<SettingsManagementScreenProps> = ({ onB
           <View key={setting.id} style={styles.settingCard}>
             <Text style={styles.settingLabel}>{getSettingLabel(setting.setting_key)}</Text>
             {setting.description && (
-              <Text style={styles.settingDescription}>{setting.description}</Text>
+              <Text style={styles.settingDescription} nativeID={`setting-${setting.setting_key}-description`}>
+                {setting.description}
+              </Text>
             )}
             <TextInput
               style={styles.input}
@@ -173,6 +190,9 @@ const SettingsManagementScreen: React.FC<SettingsManagementScreenProps> = ({ onB
               onChangeText={(value) => handleChange(setting.setting_key, value)}
               placeholder={`Enter ${getSettingLabel(setting.setting_key).toLowerCase()}`}
               placeholderTextColor={theme.colors.textSecondary}
+              {...fieldA11yProps(getSettingLabel(setting.setting_key), {
+                describedBy: setting.description ? `setting-${setting.setting_key}-description` : undefined,
+              })}
             />
             {setting.updated_at && (
               <Text style={styles.updateInfo}>
@@ -186,9 +206,12 @@ const SettingsManagementScreen: React.FC<SettingsManagementScreenProps> = ({ onB
           style={[styles.saveButton, (!hasChanges() || saving) && styles.saveButtonDisabled]}
           onPress={handleSave}
           disabled={!hasChanges() || saving}
+          aria-disabled={!hasChanges() || saving}
+          accessibilityRole="button"
+          accessibilityLabel="Save Changes"
         >
           {saving ? (
-            <ActivityIndicator size="small" color="white" />
+            <ActivityIndicator size="small" color="white" aria-hidden />
           ) : (
             <>
               <Ionicons name="save" size={20} color="white" />
@@ -271,7 +294,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: 12,
     fontSize: theme.fontSize.base,

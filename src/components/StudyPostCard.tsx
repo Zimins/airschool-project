@@ -29,12 +29,8 @@ export const StudyCover: React.FC<{ post: Pick<StudyPost, 'cover_image_url' | 'c
   return (
     <View style={[styles.cover, { backgroundColor: tint }, style]}>
       {post.cover_image_url ? (
-        <Image
-          source={{ uri: post.cover_image_url }}
-          style={StyleSheet.absoluteFill}
-          resizeMode="cover"
-          accessibilityLabel={`Cover image for ${post.title}`}
-        />
+        // Decorative: the title next to it says what the post is (alt="" on the web).
+        <Image source={{ uri: post.cover_image_url }} style={StyleSheet.absoluteFill} resizeMode="cover" />
       ) : (
         <Ionicons name={icon} size={48} color={ink} accessibilityElementsHidden importantForAccessibility="no" />
       )}
@@ -60,7 +56,7 @@ const StudyPostCard: React.FC<{ post: StudyPost; style?: StyleProp<ViewStyle> }>
       {...(linkProps as object)}
       onPress={linkProps.onPress}
       style={({ pressed }) => [styles.card, pressed && styles.cardPressed, style]}
-      accessibilityLabel={`${post.title}. ${post.category}, ${formatStudyDate(post.created_at)}`}
+      accessibilityRole="link"
       testID={`study-post-card-${post.slug}`}
     >
       <StudyCover post={post} />

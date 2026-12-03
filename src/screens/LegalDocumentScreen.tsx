@@ -15,7 +15,8 @@ import Markdown from 'react-native-markdown-display';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { LEGAL_DOCUMENT_ROUTES, LegalDocumentRoute } from '../navigation/linking';
 import { theme } from '../styles/theme';
-import { markdownStyles } from '../styles/markdown';
+import { markdownRules, markdownStyles } from '../styles/markdown';
+import { Heading } from '../components/a11y';
 import {
   LEGAL_DOCUMENT_LABELS,
   LEGAL_DOCUMENT_SLUGS,
@@ -81,15 +82,24 @@ const LegalDocumentScreen = () => {
 
   const renderBody = () => {
     if (loading) {
-      return <ActivityIndicator size="large" color={theme.colors.primary} style={styles.statusIndicator} />;
+      return (
+        <ActivityIndicator
+          size="large"
+          color={theme.colors.primary}
+          style={styles.statusIndicator}
+          accessibilityLabel="Loading"
+        />
+      );
     }
 
     if (failed || !document) {
       return (
         <View style={styles.errorContainer}>
           <Ionicons name="cloud-offline-outline" size={40} color={theme.colors.textSecondary} />
-          <Text style={styles.errorText}>We couldn't load this page. Please try again.</Text>
-          <TouchableOpacity style={styles.retryButton} onPress={loadDocument}>
+          <Text style={styles.errorText} role="alert">
+            We couldn't load this page. Please try again.
+          </Text>
+          <TouchableOpacity style={styles.retryButton} onPress={loadDocument} accessibilityRole="button">
             <Text style={styles.retryButtonText}>Try Again</Text>
           </TouchableOpacity>
         </View>
@@ -98,7 +108,9 @@ const LegalDocumentScreen = () => {
 
     return (
       <>
-        <Text style={styles.documentTitle}>{document.title}</Text>
+        <Heading level={1} style={styles.documentTitle}>
+          {document.title}
+        </Heading>
         <Text style={styles.meta}>
           Effective {formatLegalDate(document.effective_date)}
           {'  ·  '}
@@ -109,13 +121,15 @@ const LegalDocumentScreen = () => {
             day: 'numeric',
           })}
         </Text>
-        <Markdown style={markdownStyles}>{document.content}</Markdown>
+        <Markdown style={markdownStyles} rules={markdownRules}>
+          {document.content}
+        </Markdown>
       </>
     );
   };
 
   return (
-    <View style={styles.container}>
+    <View role="main" style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={handleBack}
@@ -125,9 +139,16 @@ const LegalDocumentScreen = () => {
         >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          {title}
-        </Text>
+        {/* The document title is the page's <h1>; until the document is shown, this bar title is. */}
+        {document ? (
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            {title}
+          </Text>
+        ) : (
+          <Heading level={1} style={styles.headerTitle} numberOfLines={1}>
+            {title}
+          </Heading>
+        )}
       </View>
 
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>

@@ -9,13 +9,14 @@ import {
   Alert,
   ActivityIndicator,
   Platform,
+  Pressable,
 } from 'react-native';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import Markdown from 'react-native-markdown-display';
 import { theme } from '../../styles/theme';
-import { markdownStyles } from '../../styles/markdown';
+import { markdownRules, markdownStyles } from '../../styles/markdown';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { LEGAL_DOCUMENT_PATHS } from '../../navigation/linking';
 import { openLegalDocument } from '../../navigation/openLegalDocument';
@@ -32,6 +33,13 @@ import {
   isValidLegalDate,
   validateLegalDocumentChanges,
 } from '../../services/LegalDocumentService';
+import {
+  Heading,
+  VisuallyHidden,
+  activateOnSpace,
+  fieldA11yProps,
+  pressedProps,
+} from '../../components/a11y';
 
 interface LegalDocumentsManagementScreenProps {
   onBack: () => void;
@@ -173,7 +181,7 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
     if (loading) {
       return (
         <View style={styles.centered}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading legal documents" />
         </View>
       );
     }
@@ -181,8 +189,10 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
     if (loadFailed) {
       return (
         <View style={styles.centered}>
-          <Text style={styles.helperText}>Failed to load legal documents.</Text>
-          <TouchableOpacity style={styles.secondaryButton} onPress={loadDocuments}>
+          <Text style={styles.helperText} role="alert">
+            Failed to load legal documents.
+          </Text>
+          <TouchableOpacity style={styles.secondaryButton} onPress={loadDocuments} accessibilityRole="button">
             <Text style={styles.secondaryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -200,7 +210,7 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
           <Text style={styles.helperText}>
             Apply supabase/migrations/{LEGAL_DOCUMENT_SEED_MIGRATIONS[selectedSlug]}, then retry.
           </Text>
-          <TouchableOpacity style={styles.secondaryButton} onPress={loadDocuments}>
+          <TouchableOpacity style={styles.secondaryButton} onPress={loadDocuments} accessibilityRole="button">
             <Text style={styles.secondaryButtonText}>Retry</Text>
           </TouchableOpacity>
         </View>
@@ -228,8 +238,9 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
               value={draft.title}
               onChangeText={(title) => updateDraft({ title })}
               placeholder="Document title"
+              placeholderTextColor={theme.colors.textSecondary}
               maxLength={LEGAL_DOCUMENT_LIMITS.title}
-              accessibilityLabel="Document title"
+              {...fieldA11yProps('Title', { required: true })}
             />
           </View>
 
@@ -240,10 +251,11 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
               value={draft.effective_date}
               onChangeText={(effective_date) => updateDraft({ effective_date })}
               placeholder="YYYY-MM-DD"
+              placeholderTextColor={theme.colors.textSecondary}
               autoCapitalize="none"
-              accessibilityLabel="Effective date"
+              {...fieldA11yProps('Effective date', { required: true, describedBy: 'legal-effective-date-help' })}
             />
-            <Text style={styles.helperText}>
+            <Text style={styles.helperText} nativeID="legal-effective-date-help">
               Shown to users as "Effective{' '}
               {isValidLegalDate(draft.effective_date.trim()) ? formatLegalDate(draft.effective_date.trim()) : '…'}".
             </Text>
@@ -261,7 +273,7 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
                       style={[styles.modeButton, active && styles.modeButtonActive]}
                       onPress={() => setPreview(mode === 'Preview')}
                       accessibilityRole="button"
-                      accessibilityState={{ selected: active }}
+                      {...pressedProps(active)}
                     >
                       <Text style={[styles.modeButtonText, active && styles.modeButtonTextActive]}>{mode}</Text>
                     </TouchableOpacity>
@@ -272,7 +284,7 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
 
             {preview ? (
               <View style={styles.previewBox}>
-                <Markdown style={markdownStyles}>{draft.content}</Markdown>
+                <Markdown style={markdownStyles} rules={markdownRules}>{draft.content}</Markdown>
               </View>
             ) : (
               <TextInput
@@ -281,10 +293,10 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
                 onChangeText={(content) => updateDraft({ content })}
                 multiline
                 textAlignVertical="top"
-                accessibilityLabel="Document content"
+                {...fieldA11yProps('Content', { required: true, describedBy: 'legal-content-help' })}
               />
             )}
-            <Text style={styles.helperText}>
+            <Text style={styles.helperText} nativeID="legal-content-help">
               Markdown: ## Heading, **bold**, - list item, [link](https://…). HTML is not rendered.{'  '}
               {draft.content.length.toLocaleString('en-US')} / {LEGAL_DOCUMENT_LIMITS.content.toLocaleString('en-US')}{' '}
               characters
@@ -299,6 +311,7 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
             <TouchableOpacity
               style={styles.secondaryButton}
               onPress={() => openLegalDocument(navigation, selectedSlug)}
+              accessibilityRole="button"
             >
               <Ionicons name="open-outline" size={18} color={theme.colors.text} />
               <Text style={styles.secondaryButtonText}>View Page</Text>
@@ -307,6 +320,8 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
               style={[styles.secondaryButton, (!dirty || saving) && styles.buttonDisabled]}
               onPress={handleDiscard}
               disabled={!dirty || saving}
+              aria-disabled={!dirty || saving}
+              accessibilityRole="button"
             >
               <Text style={styles.secondaryButtonText}>Discard</Text>
             </TouchableOpacity>
@@ -314,10 +329,13 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
               style={[styles.saveButton, (!dirty || saving) && styles.buttonDisabled]}
               onPress={handleSave}
               disabled={!dirty || saving}
+              aria-disabled={!dirty || saving}
+              accessibilityRole="button"
+              accessibilityLabel="Save & Publish"
               testID="legal-save-button"
             >
               {saving ? (
-                <ActivityIndicator size="small" color="white" />
+                <ActivityIndicator size="small" color="white" aria-hidden />
               ) : (
                 <>
                   <Ionicons name="save-outline" size={18} color="white" />
@@ -334,28 +352,44 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={handleBack} style={styles.backButton} accessibilityLabel="Back to dashboard">
+        <TouchableOpacity
+          onPress={handleBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back to dashboard"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Legal Documents</Text>
+        <Heading level={1} style={styles.title}>
+          Legal Documents
+        </Heading>
       </View>
 
       <ScrollView horizontal style={styles.tabsScroll} contentContainerStyle={styles.tabs}>
-        {LEGAL_DOCUMENT_SLUGS.map((slug) => {
-          const active = slug === selectedSlug;
-          return (
-            <TouchableOpacity
-              key={slug}
-              style={[styles.tab, active && styles.tabActive]}
-              onPress={() => setSelectedSlug(slug)}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: active }}
-            >
-              <Text style={[styles.tabText, active && styles.tabTextActive]}>{LEGAL_DOCUMENT_LABELS[slug]}</Text>
-              {isDirty(slug) && <View style={styles.dirtyDot} accessibilityLabel="Unsaved changes" />}
-            </TouchableOpacity>
-          );
-        })}
+        <View role="tablist" accessibilityLabel="Legal documents" style={styles.tabList}>
+          {LEGAL_DOCUMENT_SLUGS.map((slug) => {
+            const active = slug === selectedSlug;
+            const select = () => setSelectedSlug(slug);
+            return (
+              <Pressable
+                key={slug}
+                style={({ pressed }) => [styles.tab, active && styles.tabActive, pressed && styles.pressed]}
+                onPress={select}
+                role="tab"
+                aria-selected={active}
+                {...activateOnSpace(select)}
+              >
+                <Text style={[styles.tabText, active && styles.tabTextActive]}>{LEGAL_DOCUMENT_LABELS[slug]}</Text>
+                {isDirty(slug) && (
+                  <>
+                    <View style={styles.dirtyDot} aria-hidden />
+                    <VisuallyHidden> (unsaved changes)</VisuallyHidden>
+                  </>
+                )}
+              </Pressable>
+            );
+          })}
+        </View>
       </ScrollView>
 
       {renderEditor()}
@@ -393,6 +427,12 @@ const styles = StyleSheet.create({
   tabs: {
     flexDirection: 'row',
     paddingHorizontal: 20,
+  },
+  tabList: {
+    flexDirection: 'row',
+  },
+  pressed: {
+    opacity: 0.7,
   },
   tab: {
     flexDirection: 'row',
@@ -471,7 +511,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: 12,
     fontSize: theme.fontSize.base,

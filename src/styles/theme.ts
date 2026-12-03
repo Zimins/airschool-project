@@ -1,25 +1,31 @@
+// Text colors meet WCAG 2.1 AA contrast (4.5:1) on white, the off-white
+// background and the light tints used in cards and chips (LIGH-575).
+// Check a new color pairing before using it for text, e.g. with axe or
+// https://webaim.org/resources/contrastchecker/.
 export const theme = {
   colors: {
-    primary: '#6366f1',      // Modern Indigo
+    primary: '#4f46e5',      // Indigo (6.3:1 on white; white text on it 6.3:1)
     secondary: '#f59e0b',    // Warm Orange
     accent: '#10b981',       // Emerald Green
     background: '#fafafa',   // Off-white
     surface: '#ffffff',      // White
     white: '#ffffff',        // Pure White
     text: '#0f172a',         // Near Black
-    textSecondary: '#64748b', // Slate Gray
-    border: '#e2e8f0',       // Light border
-    error: '#ef4444',        // Red
-    success: '#10b981',      // Green
-    warning: '#f59e0b',      // Orange
+    textSecondary: '#475569', // Slate Gray (7.6:1 on white)
+    border: '#e2e8f0',       // Light border (dividers, cards)
+    inputBorder: '#7d8ba1',  // Text field outline: 3:1 on white and light grays (WCAG 1.4.11)
+    error: '#dc2626',        // Red (4.8:1 on white)
+    success: '#047857',      // Green (5.5:1 on white)
+    warning: '#b45309',      // Amber (5.0:1 on white)
     // Modern additions
     primaryLight: '#818cf8',
-    primaryDark: '#4f46e5',
+    primaryDark: '#4338ca',
     secondaryLight: '#fef3c7',
     surfaceElevated: '#f8fafc',
     overlay: 'rgba(0, 0, 0, 0.5)',
     gradient: {
-      primary: ['#6366f1', '#818cf8'],
+      // White text stays above 4.5:1 across the whole gradient.
+      primary: ['#4338ca', '#5558e6'],
       secondary: ['#f59e0b', '#fbbf24'],
     },
   },

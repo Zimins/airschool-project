@@ -21,6 +21,7 @@ import { stripMarkdown } from '../utils/markdown';
 import { useAuth } from '../context/AuthContext';
 import CreatePostModal, { NewPostData } from '../components/CreatePostModal';
 import LoginRequiredModal from '../components/LoginRequiredModal';
+import { Heading, StatusMessage, VisuallyHidden, fieldA11yProps, pressedProps } from '../components/a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'CommunityBoard'>;
 
@@ -135,6 +136,7 @@ const CommunityBoardScreen = () => {
     <TouchableOpacity
       style={styles.postCard}
       onPress={() => setSelectedPost(item)}
+      accessibilityRole="button"
     >
       <View style={styles.postHeader}>
         <Text style={styles.postCategory}>{item.category}</Text>
@@ -150,14 +152,17 @@ const CommunityBoardScreen = () => {
           <View style={styles.statItem}>
             <Ionicons name="heart-outline" size={16} color={theme.colors.textSecondary} />
             <Text style={styles.statText}>{item.likes}</Text>
+            <VisuallyHidden> likes</VisuallyHidden>
           </View>
           <View style={styles.statItem}>
             <Ionicons name="chatbubble-outline" size={16} color={theme.colors.textSecondary} />
             <Text style={styles.statText}>{item.comments}</Text>
+            <VisuallyHidden> comments</VisuallyHidden>
           </View>
           <View style={styles.statItem}>
             <Ionicons name="eye-outline" size={16} color={theme.colors.textSecondary} />
             <Text style={styles.statText}>{item.views}</Text>
+            <VisuallyHidden> views</VisuallyHidden>
           </View>
         </View>
       </View>
@@ -165,15 +170,21 @@ const CommunityBoardScreen = () => {
   );
 
   return (
-    <View style={styles.container}>
+    <View role="main" style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={() => navigation.goBack()}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle}>Community Board</Text>
+        <Heading level={1} style={styles.headerTitle}>Community Board</Heading>
         <TouchableOpacity
           style={styles.studyBoardButton}
           onPress={() => navigation.navigate('StudyBoard')}
+          accessibilityRole="button"
         >
           <Text style={styles.studyBoardText}>Study Board</Text>
         </TouchableOpacity>
@@ -187,6 +198,7 @@ const CommunityBoardScreen = () => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholderTextColor={theme.colors.textSecondary}
+          {...fieldA11yProps('Search posts')}
         />
       </View>
 
@@ -204,6 +216,8 @@ const CommunityBoardScreen = () => {
               selectedCategory === category && styles.categoryButtonActive,
             ]}
             onPress={() => setSelectedCategory(category)}
+            accessibilityRole="button"
+            {...pressedProps(selectedCategory === category)}
           >
             <Text
               style={[
@@ -219,7 +233,7 @@ const CommunityBoardScreen = () => {
 
       {loading ? (
         <View style={styles.loadingContainer}>
-          <ActivityIndicator size="large" color={theme.colors.primary} />
+          <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading posts" />
           <Text style={styles.loadingText}>Loading posts...</Text>
         </View>
       ) : filteredPosts.length === 0 ? (
@@ -236,6 +250,10 @@ const CommunityBoardScreen = () => {
           showsVerticalScrollIndicator={false}
         />
       )}
+
+      <StatusMessage
+        message={loading ? '' : `${filteredPosts.length} ${filteredPosts.length === 1 ? 'post' : 'posts'} found`}
+      />
 
       <TouchableOpacity
         style={styles.fab}
@@ -304,7 +322,8 @@ const styles = StyleSheet.create({
   studyBoardButton: {
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    backgroundColor: theme.colors.primaryLight,
+    // Light tint so the indigo label keeps 4.5:1 contrast.
+    backgroundColor: '#eef2ff',
     borderRadius: theme.borderRadius.md,
   },
   studyBoardText: {

@@ -25,7 +25,7 @@ const StudyRichEditor = forwardRef<StudyRichEditorHandle, StudyRichEditorProps>(
       placeholder={placeholder}
       multiline
       textAlignVertical="top"
-      accessibilityLabel="Content"
+      accessibilityLabel="Post body"
       testID={testID}
     />
   );

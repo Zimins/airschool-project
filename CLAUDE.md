@@ -196,3 +196,24 @@ Study Materials is a blog: the list at `/StudyBoard` (`src/screens/StudyBoardScr
 - The disclaimer `STUDY_MATERIALS_DISCLAIMER` ("For educational purposes only; this does not replace official FAA materials.") is shown above the list and under every post (`src/components/StudyDisclaimer.tsx`).
 - **Upload rights confirmation**: any screen that uploads files/images or publishes material must show `src/components/UploadRightsCheckbox.tsx` ("I created this material or have permission to share it.") and keep its upload/publish buttons disabled until it is checked (the editor refuses body images until then). The database rejects a new post without `rights_confirmed_at` and stamps the server time and user itself (only for admins; rows the database owner inserts, e.g. seeds, carry no confirmation).
 - Keep `/study/<slug>` stable — posts are shared by URL. `tests/contracts/study-materials.test.ts` guards the wording, RLS/storage policy shape, limits and slug rules (client and SQL must match); `supabase/tests/security/50_study_materials_blog.sql` (run by `run.sh`) checks the anon / member / admin matrix, slugs and the rights confirmation on the production schema snapshot.
+
+## Accessibility (WCAG 2.1 AA, LIGH-575)
+
+The web app targets WCAG 2.1 level AA. The public statement is the `accessibility` legal document (`/accessibility`, migration 080 refreshed the 070 draft); update it when accessibility changes. Shared pieces:
+
+- `src/utils/webAccessibility.ts` (`installWebAccessibility()`, called in `App.tsx`): the keyboard focus ring (`:focus-visible`, white + dark double ring, so it shows on any background), reduced motion, `<html lang="en">`, and Ionicons default to `aria-hidden` (decorative). An icon-only button therefore needs `accessibilityLabel`.
+- `src/navigation/documentTitle.ts`: page titles (`<title> | Preflightnet`). Every `Stack.Screen` needs `options={{ title }}`; screens about one item set `navigation.setOptions({ title })` (school name, post title).
+- `src/components/a11y.tsx`: `Heading` (`<h1>`…`<h6>` on the web), `visuallyHidden` / `VisuallyHidden`, `StatusMessage` (polite live region), `fieldA11yProps` / `fieldErrorProps` (labels, `aria-invalid`, errors as `role="alert"`), `pressedProps` (toggle buttons), `dialogProps` (names a `<Modal>`), `activateOnSpace`.
+- `src/components/StarRatingInput.tsx`: the review star picker (radio group: arrow keys, Home/End, Space).
+
+Rules for new UI:
+- Use `role` / `aria-*` props. React Native Web 0.21 does **not** forward `accessibilityState` to the DOM: use `aria-selected`, `aria-checked`, `aria-disabled`, `aria-expanded`, `pressedProps()`.
+- Every pressable has `accessibilityRole="button"` (or `link`, `tab`, `checkbox`, `radio`) and a name. If you set `accessibilityLabel` on something with visible text, the label must start with that text (axe `label-content-name-mismatch`).
+- RNW activates only `role="button"` with Space. Checkboxes, radios and tabs must be a `Pressable` with `{...activateOnSpace(fn)}`: `TouchableOpacity` drops custom `onKeyDown` handlers on the web.
+- One `<Heading level={1}>` per screen, sections `level={2}`, dialog titles `level={2}`. Content goes in a landmark (`role="main"`, `navigation`, …).
+- Every `<Modal>` needs `onRequestClose` (Esc) and `{...dialogProps(...)}`. RNW's Modal traps focus and returns it on close; custom overlays must do the same, so prefer `<Modal transparent>`.
+- `ActivityIndicator` renders `role="progressbar"`: give it `accessibilityLabel`.
+- Text contrast ≥ 4.5:1 (3:1 for large text). Theme colors pass on white/off-white (`tests/contracts/accessibility.test.ts`); check new pairings, including text on gradients and photos.
+- Layouts must work at 200% zoom (≈640 px wide): no fixed widths that overflow; wrap rows.
+
+Tests: `tests/contracts/accessibility.test.ts` (Jest: theme contrast, titles, migration 080) and `npm run test:a11y` (Playwright, `tests/a11y/`): axe (no critical/serious WCAG A/AA violations, one `<h1>`, title, `lang`) on the main pages and keyboard flows. Build first (`npx expo export --platform web`); `PW_CHANNEL=chrome` uses the installed Chrome. Signed-in pages use a stubbed session (`tests/a11y/stubs.ts`): no account needed and writes are blocked.

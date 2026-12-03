@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Dimensions, Modal, Platform, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
+import { activateOnSpace, dialogProps } from './a11y';
 
 export interface MoreMenuItem {
   key: string;
@@ -47,7 +48,8 @@ const MoreMenu: React.FC<MoreMenuProps> = ({ items, accessibilityLabel = 'More o
           style={({ pressed }) => [styles.trigger, pressed && styles.triggerPressed]}
           accessibilityRole="button"
           accessibilityLabel={accessibilityLabel}
-          accessibilityState={{ expanded: !!anchor }}
+          aria-expanded={!!anchor}
+          {...({ 'aria-haspopup': 'menu' } as {})}
           hitSlop={8}
           testID={testID}
         >
@@ -55,9 +57,16 @@ const MoreMenu: React.FC<MoreMenuProps> = ({ items, accessibilityLabel = 'More o
         </Pressable>
       </View>
 
-      <Modal visible={!!anchor} transparent animationType="none" onRequestClose={close}>
-        <Pressable style={StyleSheet.absoluteFill} onPress={close} accessibilityLabel="Close menu" />
-        <View style={[styles.menu, { top, left }]} accessibilityRole="menu">
+      <Modal
+        visible={!!anchor}
+        transparent
+        animationType="none"
+        onRequestClose={close}
+        {...dialogProps({ label: accessibilityLabel })}
+      >
+        {/* Click-outside area; keyboard users close the menu with Escape. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={close} focusable={false} aria-hidden />
+        <View style={[styles.menu, { top, left }]} role="menu" accessibilityLabel={accessibilityLabel}>
           {items.map((item) => (
             <Pressable
               key={item.key}
@@ -66,8 +75,11 @@ const MoreMenu: React.FC<MoreMenuProps> = ({ items, accessibilityLabel = 'More o
                 item.onPress();
               }}
               style={({ pressed }) => [styles.item, pressed && styles.itemPressed]}
-              accessibilityRole="menuitem"
-              accessibilityLabel={item.label}
+              role="menuitem"
+              {...activateOnSpace(() => {
+                close();
+                item.onPress();
+              })}
             >
               {item.icon && (
                 <Ionicons

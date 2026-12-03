@@ -10,12 +10,14 @@ import {
   TextInput,
   Modal,
   Platform,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../styles/theme';
 import { supabase } from '../../lib/supabase';
 import { confirmDelete, deleteAccessibilityLabel } from '../../utils/confirmDelete';
 import { US_STATES } from '../../data/usStates';
+import { Heading, activateOnSpace, dialogProps, fieldA11yProps } from '../../components/a11y';
 
 interface School {
   id: string;
@@ -192,20 +194,43 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
     }
   };
 
+  const selectState = (state: string) => {
+    setFormData({ ...formData, state });
+    setStateDropdownVisible(false);
+  };
+  const closeStatePicker = () => setStateDropdownVisible(false);
+
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton}>
+        <TouchableOpacity
+          onPress={onBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back to dashboard"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Flight Schools Management</Text>
-        <TouchableOpacity style={styles.addButton} onPress={handleAddSchool}>
+        <Heading level={1} style={styles.title}>
+          Flight Schools Management
+        </Heading>
+        <TouchableOpacity
+          style={styles.addButton}
+          onPress={handleAddSchool}
+          accessibilityRole="button"
+          accessibilityLabel="Add school"
+        >
           <Ionicons name="add-circle" size={28} color={theme.colors.primary} />
         </TouchableOpacity>
       </View>
 
       {loading ? (
-        <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }} />
+        <ActivityIndicator
+          size="large"
+          color={theme.colors.primary}
+          style={{ marginTop: 50 }}
+          accessibilityLabel="Loading schools"
+        />
       ) : (
         <ScrollView style={styles.content}>
           {schools.length === 0 ? (
@@ -214,7 +239,9 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
             schools.map((school) => (
               <View key={school.id} style={styles.schoolCard}>
                 <View style={styles.schoolInfo}>
-                  <Text style={styles.schoolName}>{school.name}</Text>
+                  <Heading level={2} style={styles.schoolName}>
+                    {school.name}
+                  </Heading>
                   <Text style={styles.schoolLocation}>
                     <Ionicons name="location" size={14} /> {school.city}, {school.country}
                   </Text>
@@ -226,6 +253,8 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                   <TouchableOpacity
                     style={styles.editButton}
                     onPress={() => handleEditSchool(school)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Edit ${school.name}`}
                   >
                     <Ionicons name="create-outline" size={20} color={theme.colors.primary} />
                   </TouchableOpacity>
@@ -235,7 +264,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                     accessibilityRole="button"
                     accessibilityLabel={deleteAccessibilityLabel(school.name)}
                   >
-                    <Ionicons name="trash-outline" size={20} color="#ff4444" />
+                    <Ionicons name="trash-outline" size={20} color={theme.colors.error} />
                   </TouchableOpacity>
                 </View>
               </View>
@@ -250,14 +279,19 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
         animationType="slide"
         transparent={true}
         onRequestClose={() => setModalVisible(false)}
+        {...dialogProps({ labelledBy: 'school-form-title' })}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>
+              <Heading level={2} style={styles.modalTitle} nativeID="school-form-title">
                 {editingSchool ? 'Edit School' : 'Add New School'}
-              </Text>
-              <TouchableOpacity onPress={() => setModalVisible(false)}>
+              </Heading>
+              <TouchableOpacity
+                onPress={() => setModalVisible(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
                 <Ionicons name="close" size={24} color={theme.colors.text} />
               </TouchableOpacity>
             </View>
@@ -270,6 +304,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 onChangeText={(text) => setFormData({ ...formData, name: text })}
                 placeholder="Enter school name"
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('School Name', { required: true })}
               />
 
               <Text style={styles.label}>City *</Text>
@@ -279,6 +314,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 onChangeText={(text) => setFormData({ ...formData, city: text })}
                 placeholder="Enter city"
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('City', { required: true })}
               />
 
               <Text style={styles.label}>Country *</Text>
@@ -288,12 +324,16 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 onChangeText={(text) => setFormData({ ...formData, country: text })}
                 placeholder="Enter country"
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('Country', { required: true })}
               />
 
               <Text style={styles.label}>US State</Text>
               <TouchableOpacity
                 style={styles.dropdownTrigger}
                 onPress={() => setStateDropdownVisible(true)}
+                accessibilityRole="button"
+                accessibilityLabel={`${formData.state || 'Select a US state (optional)'}, US State`}
+                {...({ 'aria-haspopup': 'dialog' } as {})}
               >
                 <Text style={formData.state ? styles.dropdownTriggerText : styles.dropdownPlaceholder}>
                   {formData.state || 'Select a US state (optional)'}
@@ -310,6 +350,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 placeholderTextColor={theme.colors.textSecondary}
                 multiline
                 numberOfLines={4}
+                {...fieldA11yProps('Description')}
               />
 
               <Text style={styles.label}>Contact Email</Text>
@@ -321,6 +362,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 placeholderTextColor={theme.colors.textSecondary}
                 keyboardType="email-address"
                 autoCapitalize="none"
+                {...fieldA11yProps('Contact Email')}
               />
 
               <Text style={styles.label}>Contact Phone</Text>
@@ -331,6 +373,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 placeholder="Enter phone number"
                 placeholderTextColor={theme.colors.textSecondary}
                 keyboardType="phone-pad"
+                {...fieldA11yProps('Contact Phone')}
               />
 
               <Text style={styles.label}>Website</Text>
@@ -342,6 +385,7 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                 placeholderTextColor={theme.colors.textSecondary}
                 keyboardType="url"
                 autoCapitalize="none"
+                {...fieldA11yProps('Website')}
               />
             </ScrollView>
 
@@ -349,12 +393,14 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
                 onPress={() => setModalVisible(false)}
+                accessibilityRole="button"
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={[styles.button, styles.saveButton]}
                 onPress={handleSaveSchool}
+                accessibilityRole="button"
               >
                 <Text style={styles.saveButtonText}>
                   {editingSchool ? 'Update' : 'Create'}
@@ -370,58 +416,51 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
         visible={stateDropdownVisible}
         animationType="fade"
         transparent={true}
-        onRequestClose={() => setStateDropdownVisible(false)}
+        onRequestClose={closeStatePicker}
+        {...dialogProps({ labelledBy: 'school-state-picker-title' })}
       >
-        <TouchableOpacity
-          style={styles.modalOverlay}
-          activeOpacity={1}
-          onPress={() => setStateDropdownVisible(false)}
-        >
+        <View style={styles.modalOverlay}>
+          {/* Tap outside to close; keyboard users have Escape and the Close button. */}
+          <Pressable style={StyleSheet.absoluteFill} onPress={closeStatePicker} focusable={false} aria-hidden />
           <View style={styles.stateModalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Select US State</Text>
-              <TouchableOpacity onPress={() => setStateDropdownVisible(false)}>
+              <Heading level={2} style={styles.modalTitle} nativeID="school-state-picker-title">
+                Select US State
+              </Heading>
+              <TouchableOpacity onPress={closeStatePicker} accessibilityRole="button" accessibilityLabel="Close">
                 <Ionicons name="close" size={24} color={theme.colors.text} />
               </TouchableOpacity>
             </View>
             <ScrollView style={styles.stateList}>
-              <TouchableOpacity
-                style={styles.stateOption}
-                onPress={() => {
-                  setFormData({ ...formData, state: '' });
-                  setStateDropdownVisible(false);
-                }}
-              >
-                <Text style={styles.stateOptionPlaceholder}>None (not a US state)</Text>
-                {!formData.state && (
-                  <Ionicons name="checkmark" size={20} color={theme.colors.primary} />
-                )}
-              </TouchableOpacity>
-              {US_STATES.map((state) => (
-                <TouchableOpacity
-                  key={state}
-                  style={styles.stateOption}
-                  onPress={() => {
-                    setFormData({ ...formData, state });
-                    setStateDropdownVisible(false);
-                  }}
-                >
-                  <Text
-                    style={[
-                      styles.stateOptionText,
-                      formData.state === state && styles.stateOptionTextSelected,
-                    ]}
-                  >
-                    {state}
-                  </Text>
-                  {formData.state === state && (
-                    <Ionicons name="checkmark" size={20} color={theme.colors.primary} />
-                  )}
-                </TouchableOpacity>
-              ))}
+              <View role="radiogroup" aria-labelledby="school-state-picker-title">
+                {['', ...US_STATES].map((state) => {
+                  const selected = (formData.state || '') === state;
+                  return (
+                    <Pressable
+                      key={state || 'none'}
+                      style={({ pressed }) => [styles.stateOption, pressed && styles.pressed]}
+                      onPress={() => selectState(state)}
+                      role="radio"
+                      aria-checked={selected}
+                      {...activateOnSpace(() => selectState(state))}
+                    >
+                      <Text
+                        style={
+                          state
+                            ? [styles.stateOptionText, selected && styles.stateOptionTextSelected]
+                            : styles.stateOptionPlaceholder
+                        }
+                      >
+                        {state || 'None (not a US state)'}
+                      </Text>
+                      {selected && <Ionicons name="checkmark" size={20} color={theme.colors.primary} />}
+                    </Pressable>
+                  );
+                })}
+              </View>
             </ScrollView>
           </View>
-        </TouchableOpacity>
+        </View>
       </Modal>
     </View>
   );
@@ -557,7 +596,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: 8,
     padding: 12,
     fontSize: 14,
@@ -640,6 +679,9 @@ const styles = StyleSheet.create({
   stateList: {
     paddingHorizontal: 8,
     paddingBottom: 8,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   stateOption: {
     flexDirection: 'row',

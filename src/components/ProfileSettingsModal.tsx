@@ -18,6 +18,7 @@ import { User, UserSession } from '../types/auth';
 import { AuthService, SUPPORT_EMAIL } from '../services/AuthService';
 import { useAuthActions } from '../context/AuthContext';
 import { usePasswordReset } from '../../App';
+import { Heading, dialogProps, fieldA11yProps, fieldErrorProps } from './a11y';
 
 interface ProfileSettingsModalProps {
   visible: boolean;
@@ -262,13 +263,21 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
       transparent
       animationType="slide"
       onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'profile-settings-title' })}
     >
       <View style={styles.overlay}>
         <View style={styles.modalContainer}>
           {/* Header */}
           <View style={styles.header}>
-            <Text style={styles.headerTitle}>Profile Settings</Text>
-            <TouchableOpacity onPress={onClose} style={styles.closeButton}>
+            <Heading level={2} nativeID="profile-settings-title" style={styles.headerTitle}>
+              Profile Settings
+            </Heading>
+            <TouchableOpacity
+              onPress={onClose}
+              style={styles.closeButton}
+              accessibilityRole="button"
+              accessibilityLabel="Close profile settings"
+            >
               <Ionicons name="close" size={24} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
@@ -276,7 +285,7 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
           <ScrollView style={styles.content}>
             {/* User Info Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Account Information</Text>
+              <Heading level={3} style={styles.sectionTitle}>Account Information</Heading>
 
               <View style={styles.userInfoCard}>
                 <View style={styles.avatarContainer}>
@@ -304,9 +313,9 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
             {/* Settings Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Account Settings</Text>
+              <Heading level={3} style={styles.sectionTitle}>Account Settings</Heading>
 
-              <TouchableOpacity style={styles.settingItem} onPress={handleResetPassword}>
+              <TouchableOpacity style={styles.settingItem} onPress={handleResetPassword} accessibilityRole="button">
                 <Ionicons name="key-outline" size={20} color={theme.colors.text} />
                 <Text style={styles.settingText}>Reset Password</Text>
                 <Ionicons name="chevron-forward" size={16} color={theme.colors.textSecondary} />
@@ -318,10 +327,12 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 style={[styles.settingItem, styles.dangerItem, isDeleting && styles.disabledItem]}
                 onPress={handleDeleteAccount}
                 disabled={isDeleting}
+                accessibilityRole="button"
+                aria-busy={isDeleting}
               >
                 {isDeleting ? (
                   <>
-                    <ActivityIndicator size="small" color={theme.colors.error} />
+                    <ActivityIndicator size="small" color={theme.colors.error} accessibilityLabel="Deleting account" />
                     <Text style={[styles.settingText, styles.dangerText]}>Deleting Account...</Text>
                   </>
                 ) : (
@@ -336,7 +347,7 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
 
             {/* Info Section */}
             <View style={styles.section}>
-              <Text style={styles.sectionTitle}>Account Details</Text>
+              <Heading level={3} style={styles.sectionTitle}>Account Details</Heading>
               <View style={styles.infoCard}>
                 <View style={styles.infoRow}>
                   <Text style={styles.infoLabel}>Account Created:</Text>
@@ -374,7 +385,7 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                       </Text>
                     </TouchableOpacity>
                     {verificationNote ? (
-                      <Text style={styles.verifyHintText} accessibilityLiveRegion="polite">
+                      <Text style={styles.verifyHintText} role="status" aria-live="polite">
                         {verificationNote}
                       </Text>
                     ) : null}
@@ -398,12 +409,19 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         transparent
         animationType="fade"
         onRequestClose={handleCancelPasswordChange}
+        {...dialogProps({ labelledBy: 'change-password-title' })}
       >
         <View style={styles.deleteModalOverlay}>
           <View style={styles.deleteModalContainer}>
             <View style={styles.deleteModalHeader}>
               <Ionicons name="key" size={48} color={theme.colors.primary} />
-              <Text style={[styles.deleteModalTitle, { color: theme.colors.text }]}>Change Password</Text>
+              <Heading
+                level={2}
+                nativeID="change-password-title"
+                style={[styles.deleteModalTitle, { color: theme.colors.text }]}
+              >
+                Change Password
+              </Heading>
             </View>
 
             <Text style={[styles.deleteModalText, { textAlign: 'left', marginBottom: theme.spacing.md }]}>
@@ -426,10 +444,18 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                     autoCapitalize="none"
                     autoCorrect={false}
                     placeholderTextColor={theme.colors.textSecondary}
+                    autoComplete="current-password"
+                    {...fieldA11yProps('Current Password', {
+                      errorId: 'change-password-error',
+                      invalid: Boolean(passwordError),
+                      required: true,
+                    })}
                   />
                   <TouchableOpacity
                     style={styles.eyeButton}
                     onPress={() => setShowCurrentPassword(!showCurrentPassword)}
+                    accessibilityRole="button"
+                    accessibilityLabel={showCurrentPassword ? 'Hide current password' : 'Show current password'}
                   >
                     <Ionicons
                       name={showCurrentPassword ? 'eye-off' : 'eye'}
@@ -454,10 +480,18 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   autoCapitalize="none"
                   autoCorrect={false}
                   placeholderTextColor={theme.colors.textSecondary}
+                  autoComplete="new-password"
+                  {...fieldA11yProps('New Password', {
+                    errorId: 'change-password-error',
+                    invalid: Boolean(passwordError),
+                    required: true,
+                  })}
                 />
                 <TouchableOpacity
                   style={styles.eyeButton}
                   onPress={() => setShowNewPassword(!showNewPassword)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showNewPassword ? 'Hide new password' : 'Show new password'}
                 >
                   <Ionicons
                     name={showNewPassword ? 'eye-off' : 'eye'}
@@ -481,10 +515,18 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                   autoCapitalize="none"
                   autoCorrect={false}
                   placeholderTextColor={theme.colors.textSecondary}
+                  autoComplete="new-password"
+                  {...fieldA11yProps('Confirm New Password', {
+                    errorId: 'change-password-error',
+                    invalid: Boolean(passwordError),
+                    required: true,
+                  })}
                 />
                 <TouchableOpacity
                   style={styles.eyeButton}
                   onPress={() => setShowConfirmNewPassword(!showConfirmNewPassword)}
+                  accessibilityRole="button"
+                  accessibilityLabel={showConfirmNewPassword ? 'Hide confirm new password' : 'Show confirm new password'}
                 >
                   <Ionicons
                     name={showConfirmNewPassword ? 'eye-off' : 'eye'}
@@ -499,7 +541,9 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
             {passwordError ? (
               <View style={styles.passwordErrorContainer}>
                 <Ionicons name="alert-circle" size={16} color={theme.colors.error} />
-                <Text style={styles.passwordErrorText}>{passwordError}</Text>
+                <Text style={styles.passwordErrorText} {...fieldErrorProps('change-password-error')}>
+                  {passwordError}
+                </Text>
               </View>
             ) : null}
 
@@ -508,6 +552,7 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 style={[styles.deleteModalButton, styles.cancelButton]}
                 onPress={handleCancelPasswordChange}
                 disabled={isChangingPassword}
+                accessibilityRole="button"
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
@@ -520,9 +565,12 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 ]}
                 onPress={handleConfirmPasswordChange}
                 disabled={isChangingPassword}
+                accessibilityRole="button"
+                accessibilityLabel="Change Password"
+                aria-busy={isChangingPassword}
               >
                 {isChangingPassword ? (
-                  <ActivityIndicator size="small" color="white" />
+                  <ActivityIndicator size="small" color="white" accessibilityLabel="Changing password" />
                 ) : (
                   <Text style={styles.confirmDeleteButtonText}>Change Password</Text>
                 )}
@@ -538,12 +586,15 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
         transparent
         animationType="fade"
         onRequestClose={handleCancelDelete}
+        {...dialogProps({ labelledBy: 'delete-account-title' })}
       >
         <View style={styles.deleteModalOverlay}>
           <View style={styles.deleteModalContainer}>
             <View style={styles.deleteModalHeader}>
               <Ionicons name="warning" size={48} color={theme.colors.error} />
-              <Text style={styles.deleteModalTitle}>Delete Account</Text>
+              <Heading level={2} nativeID="delete-account-title" style={styles.deleteModalTitle}>
+                Delete Account
+              </Heading>
             </View>
 
             <Text style={styles.deleteModalText}>
@@ -566,13 +617,18 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 autoCapitalize="none"
                 autoCorrect={false}
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('Enter your email address to confirm', {
+                  errorId: 'delete-account-error',
+                  invalid: Boolean(deleteError),
+                  required: true,
+                })}
               />
             </View>
 
             {deleteError ? (
               <View style={styles.passwordErrorContainer}>
                 <Ionicons name="alert-circle" size={16} color={theme.colors.error} />
-                <Text style={styles.passwordErrorText} accessibilityRole="alert">
+                <Text style={styles.passwordErrorText} {...fieldErrorProps('delete-account-error')}>
                   {deleteError}
                 </Text>
               </View>
@@ -588,6 +644,7 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 style={[styles.deleteModalButton, styles.cancelButton]}
                 onPress={handleCancelDelete}
                 disabled={isDeleting}
+                accessibilityRole="button"
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
@@ -601,9 +658,12 @@ const ProfileSettingsModal: React.FC<ProfileSettingsModalProps> = ({
                 ]}
                 onPress={performDeleteAccount}
                 disabled={isDeleting || deleteConfirmEmail.toLowerCase() !== user?.email.toLowerCase()}
+                accessibilityRole="button"
+                accessibilityLabel="Delete My Account"
+                aria-busy={isDeleting}
               >
                 {isDeleting ? (
-                  <ActivityIndicator size="small" color="white" />
+                  <ActivityIndicator size="small" color="white" accessibilityLabel="Deleting account" />
                 ) : (
                   <Text style={styles.confirmDeleteButtonText}>Delete My Account</Text>
                 )}
@@ -848,7 +908,7 @@ const styles = StyleSheet.create({
   },
   deleteInput: {
     borderWidth: 2,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,
@@ -911,7 +971,7 @@ const styles = StyleSheet.create({
   passwordInput: {
     flex: 1,
     borderWidth: 2,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     paddingRight: 48,
@@ -934,7 +994,8 @@ const styles = StyleSheet.create({
   },
   passwordErrorText: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.error,
+    // Darker red: 4.5:1 on the pink error background.
+    color: '#b91c1c',
     marginLeft: theme.spacing.xs,
     flex: 1,
   },

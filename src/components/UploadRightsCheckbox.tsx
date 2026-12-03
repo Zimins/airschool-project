@@ -1,7 +1,8 @@
 import React from 'react';
-import { Text, StyleSheet, TouchableOpacity, View } from 'react-native';
+import { Text, StyleSheet, Pressable, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
+import { activateOnSpace } from './a11y';
 
 /** Wording of the confirmation; keep it the same on every upload screen. */
 export const UPLOAD_RIGHTS_LABEL = 'I created this material or have permission to share it.';
@@ -17,22 +18,27 @@ interface UploadRightsCheckboxProps {
  * publishes material. Keep the upload and publish buttons disabled until it is
  * checked, and reset it each time the form opens.
  */
+// A Pressable, not a TouchableOpacity: on the web TouchableOpacity drops the
+// Space key handler that checkboxes need.
 const UploadRightsCheckbox: React.FC<UploadRightsCheckboxProps> = ({ checked, onChange, disabled }) => (
-  <TouchableOpacity
-    style={[styles.row, disabled && styles.disabled]}
+  <Pressable
+    style={({ pressed }) => [styles.row, disabled && styles.disabled, pressed && styles.pressed]}
     onPress={() => onChange(!checked)}
     disabled={disabled}
-    accessibilityRole="checkbox"
+    role="checkbox"
     aria-checked={checked}
     aria-disabled={disabled}
     accessibilityLabel={UPLOAD_RIGHTS_LABEL}
     testID="upload-rights-checkbox"
+    {...activateOnSpace(() => {
+      if (!disabled) onChange(!checked);
+    })}
   >
     <View style={[styles.box, checked && styles.boxChecked]}>
       {checked && <Ionicons name="checkmark" size={16} color={theme.colors.white} />}
     </View>
     <Text style={styles.label}>{UPLOAD_RIGHTS_LABEL}</Text>
-  </TouchableOpacity>
+  </Pressable>
 );
 
 const styles = StyleSheet.create({
@@ -44,6 +50,9 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.5,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   box: {
     width: 22,

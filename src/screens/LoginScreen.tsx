@@ -22,6 +22,7 @@ import { theme } from '../styles/theme';
 import { useAuth } from '../context/AuthContext';
 import { useAppSettings } from '../context/AppSettingsContext';
 import WebButton from '../components/WebButton';
+import { Heading, fieldA11yProps, fieldErrorProps } from '../components/a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Login'>;
 
@@ -34,6 +35,8 @@ const LoginScreen = () => {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState('');
+  // Which field the error message is about, so it is marked invalid for screen readers.
+  const [invalidField, setInvalidField] = useState<'email' | 'password' | 'both' | null>(null);
   // Set when sign-in was refused because the address is not confirmed yet.
   const [unconfirmedEmail, setUnconfirmedEmail] = useState<string | null>(null);
   const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
@@ -60,17 +63,20 @@ const LoginScreen = () => {
 
     // Clear previous error
     setErrorMessage('');
+    setInvalidField(null);
     setUnconfirmedEmail(null);
     setResendState('idle');
 
     if (!email.trim()) {
       console.log('❌ Email is empty');
       setErrorMessage('Please enter your email');
+      setInvalidField('email');
       return;
     }
     if (!password.trim()) {
       console.log('❌ Password is empty');
       setErrorMessage('Please enter your password');
+      setInvalidField('password');
       return;
     }
 
@@ -89,6 +95,7 @@ const LoginScreen = () => {
       console.error('❌ Login failed:', error.message);
       const errorMsg = error.message || 'Invalid email or password';
       setErrorMessage(errorMsg);
+      setInvalidField(error?.name === 'EmailNotConfirmedError' ? null : 'both');
       if (error?.name === 'EmailNotConfirmedError') {
         setUnconfirmedEmail(error.email || email.trim());
       }
@@ -111,19 +118,24 @@ const LoginScreen = () => {
   };
 
   return (
-    <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardAvoidingView role="main" style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <ScrollView
         contentContainerStyle={styles.scrollContent}
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
         {/* Back Button */}
-        <TouchableOpacity style={styles.backButton} onPress={() => navigation.goBack()}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={() => navigation.goBack()}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
 
         <View style={styles.header}>
-          <Text style={styles.title}>Welcome!</Text>
+          <Heading level={1} style={styles.title}>Welcome!</Heading>
           <Text style={styles.subtitle}>Sign in with your {settings.app_name} account</Text>
         </View>
 
@@ -138,6 +150,12 @@ const LoginScreen = () => {
               keyboardType="email-address"
               autoCapitalize="none"
               placeholderTextColor={theme.colors.textSecondary}
+              autoComplete="email"
+              {...fieldA11yProps('Email', {
+                errorId: 'login-error',
+                invalid: invalidField === 'email' || invalidField === 'both',
+                required: true,
+              })}
               testID="email-input"
             />
           </View>
@@ -154,10 +172,21 @@ const LoginScreen = () => {
                 placeholderTextColor={theme.colors.textSecondary}
                 onSubmitEditing={handleLogin}
                 returnKeyType="go"
+                autoComplete="current-password"
+                {...fieldA11yProps('Password', {
+                  errorId: 'login-error',
+                  invalid: invalidField === 'password' || invalidField === 'both',
+                  required: true,
+                })}
                 testID="password-input"
               />
-              <TouchableOpacity style={styles.eyeButton} onPress={() => setShowPassword(!showPassword)}>
-                <Text style={styles.eyeIcon}>{showPassword ? '👁' : '👁‍🗨'}</Text>
+              <TouchableOpacity
+                style={styles.eyeButton}
+                onPress={() => setShowPassword(!showPassword)}
+                accessibilityRole="button"
+                accessibilityLabel={showPassword ? 'Hide password' : 'Show password'}
+              >
+                <Text aria-hidden style={styles.eyeIcon}>{showPassword ? '👁' : '👁‍🗨'}</Text>
               </TouchableOpacity>
             </View>
           </View>
@@ -165,13 +194,14 @@ const LoginScreen = () => {
           <TouchableOpacity
             style={styles.forgotPassword}
             onPress={() => navigation.navigate('ForgotPassword')}
+            accessibilityRole="link"
           >
             <Text style={styles.forgotPasswordText}>Forgot your password?</Text>
           </TouchableOpacity>
 
           {errorMessage ? (
             <View style={styles.errorContainer}>
-              <Text style={styles.errorText} accessibilityRole="alert" accessibilityLiveRegion="polite">
+              <Text style={styles.errorText} {...fieldErrorProps('login-error')}>
                 {errorMessage}
               </Text>
               {unconfirmedEmail && resendState !== 'sent' ? (
@@ -194,11 +224,13 @@ const LoginScreen = () => {
             style={[styles.loginButton, (loading || state.isLoading) && styles.loginButtonDisabled]}
             onPress={handleLogin}
             disabled={loading || state.isLoading}
+            accessibilityRole="button"
+            aria-busy={loading || state.isLoading}
             testID="login-button"
           >
             {loading || state.isLoading ? (
               <View style={styles.loadingContainer} testID="loading-indicator">
-                <ActivityIndicator color="white" />
+                <ActivityIndicator color="white" accessibilityLabel="Signing in" />
                 <Text style={[styles.loginButtonText, { marginLeft: 8 }]}>Signing in...</Text>
               </View>
             ) : (
@@ -208,7 +240,7 @@ const LoginScreen = () => {
 
           <View style={styles.signupContainer}>
             <Text style={styles.signupText}>Don't have an account? </Text>
-            <TouchableOpacity onPress={() => navigation.navigate('Signup')}>
+            <TouchableOpacity onPress={() => navigation.navigate('Signup')} accessibilityRole="link">
               <Text style={styles.signupLink}>Sign Up</Text>
             </TouchableOpacity>
           </View>
@@ -271,7 +303,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,

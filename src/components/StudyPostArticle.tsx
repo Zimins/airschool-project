@@ -2,7 +2,8 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import Markdown from 'react-native-markdown-display';
 import { theme } from '../styles/theme';
-import { markdownStyles } from '../styles/markdown';
+import { markdownRules, markdownStyles } from '../styles/markdown';
+import { Heading } from './a11y';
 import StudyDisclaimer from './StudyDisclaimer';
 import { CategoryBadge, StudyCover } from './StudyPostCard';
 import { StudyPost, formatStudyDate, studyMarkdownForReaders } from '../services/StudyMaterialService';
@@ -26,12 +27,14 @@ const StudyPostArticle: React.FC<{ post: StudyPostArticleData }> = ({ post }) =>
         <CategoryBadge category={post.category} />
         <Text style={styles.meta}>{formatStudyDate(post.created_at)}</Text>
       </View>
-      <Text style={styles.title} role="heading" aria-level={1} testID="study-post-title">
+      <Heading level={1} style={styles.title} testID="study-post-title">
         {post.title}
-      </Text>
+      </Heading>
       <Text style={styles.author}>By {post.author}</Text>
       <View style={styles.divider} />
-      <Markdown style={markdownStyles}>{studyMarkdownForReaders(post.content)}</Markdown>
+      <Markdown style={markdownStyles} rules={markdownRules}>
+        {studyMarkdownForReaders(post.content)}
+      </Markdown>
       <StudyDisclaimer style={styles.disclaimer} />
     </View>
   </>

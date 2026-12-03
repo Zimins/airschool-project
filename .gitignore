@@ -43,3 +43,7 @@ supabase/.temp/
 # QA / dogfooding artifacts
 dogfood-output/
 .playwright-mcp/
+
+# Playwright output
+test-results/
+playwright-report/

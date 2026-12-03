@@ -9,7 +9,8 @@ import {
 } from 'react-native';
 import Markdown from 'react-native-markdown-display';
 import { theme } from '../styles/theme';
-import { markdownStyles } from '../styles/markdown';
+import { markdownRules, markdownStyles } from '../styles/markdown';
+import { Heading, dialogProps } from './a11y';
 import ReportContentMenu from './ReportContentMenu';
 import { ReportTarget } from '../services/ReportService';
 
@@ -47,6 +48,7 @@ const ContentDetailModal: React.FC<ContentDetailModalProps> = ({
     animationType="slide"
     transparent={true}
     onRequestClose={onClose}
+    {...dialogProps({ labelledBy: 'content-detail-title' })}
   >
     <View style={styles.container}>
       <View style={styles.backdrop} onTouchEnd={onClose} />
@@ -58,7 +60,9 @@ const ContentDetailModal: React.FC<ContentDetailModalProps> = ({
               <Text style={styles.category}>{category}</Text>
               <Text style={styles.date}>{date}</Text>
             </View>
-            <Text style={styles.title}>{title}</Text>
+            <Heading level={2} nativeID="content-detail-title" style={styles.title}>
+              {title}
+            </Heading>
             <Text style={styles.author}>by {author}</Text>
           </View>
           {reportTarget && (
@@ -66,13 +70,20 @@ const ContentDetailModal: React.FC<ContentDetailModalProps> = ({
               <ReportContentMenu target={reportTarget} targetNoun="post" onLeave={onClose} />
             </View>
           )}
-          <TouchableOpacity onPress={onClose} style={styles.closeButton}>
-            <Text style={styles.closeButtonText}>✕</Text>
+          <TouchableOpacity
+            onPress={onClose}
+            style={styles.closeButton}
+            accessibilityRole="button"
+            accessibilityLabel="Close"
+          >
+            <Text aria-hidden style={styles.closeButtonText}>✕</Text>
           </TouchableOpacity>
         </View>
 
         <ScrollView style={styles.body} showsVerticalScrollIndicator={false}>
-          <Markdown style={markdownStyles}>{content}</Markdown>
+          <Markdown style={markdownStyles} rules={markdownRules}>
+            {content}
+          </Markdown>
         </ScrollView>
       </View>
     </View>
@@ -112,7 +123,8 @@ const styles = StyleSheet.create({
   },
   category: {
     fontSize: theme.fontSize.sm,
-    color: theme.colors.secondary,
+    // Darker amber than theme.secondary: 4.5:1 on white.
+    color: '#b45309',
     fontWeight: '600',
   },
   date: {

@@ -11,6 +11,7 @@ import {
 } from 'react-native';
 import { useAlert } from '../contexts/AlertContext';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 const CustomAlert: React.FC = () => {
   const { isVisible, alertOptions, hideAlert } = useAlert();
@@ -73,6 +74,7 @@ const CustomAlert: React.FC = () => {
           index > 0 && styles.buttonMarginLeft,
         ]}
         onPress={() => handleButtonPress(button.onPress)}
+        accessibilityRole="button"
       >
         <Text
           style={[
@@ -97,15 +99,19 @@ const CustomAlert: React.FC = () => {
           hideAlert();
         }
       }}
+      {...dialogProps({ labelledBy: 'custom-alert-title' })}
     >
-      <Pressable 
-        style={styles.overlay}
-        onPress={() => {
-          if (alertOptions.cancelable) {
-            hideAlert();
-          }
-        }}
-      >
+      <View style={styles.overlay}>
+        {/* Backdrop: a plain touch target, not a focusable element, so keyboard focus lands on the buttons. */}
+        <View
+          style={StyleSheet.absoluteFill}
+          onStartShouldSetResponder={() => true}
+          onResponderRelease={() => {
+            if (alertOptions.cancelable) {
+              hideAlert();
+            }
+          }}
+        />
         <Animated.View
           style={[
             styles.alertBox,
@@ -115,17 +121,19 @@ const CustomAlert: React.FC = () => {
             },
           ]}
         >
-          <Pressable onPress={(e) => e.stopPropagation()}>
-            <Text style={styles.title}>{alertOptions.title}</Text>
+          <View>
+            <Heading level={2} nativeID="custom-alert-title" style={styles.title}>
+              {alertOptions.title}
+            </Heading>
             {alertOptions.message && (
               <Text style={styles.message}>{alertOptions.message}</Text>
             )}
             <View style={styles.buttonContainer}>
               {(alertOptions.buttons || [{ text: 'OK' }]).map(renderButton)}
             </View>
-          </Pressable>
+          </View>
         </Animated.View>
-      </Pressable>
+      </View>
     </Modal>
   );
 };
