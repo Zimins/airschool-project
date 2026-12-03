@@ -36,6 +36,8 @@ import { UPLOAD_RIGHTS_LABEL } from '../../src/components/UploadRightsCheckbox';
 import { linkingScreens } from '../../src/navigation/linking';
 
 const migration = readFileSync(join(__dirname, '../../supabase/migrations/050_study_materials_blog.sql'), 'utf8');
+const storageMigration = readFileSync(join(__dirname, '../../supabase/migrations/031_storage_policies.sql'), 'utf8')
+  .replace(/--[^\n]*/g, '');
 
 /** SQL with comments removed, so checks only look at statements. */
 const statements = migration.replace(/--[^\n]*/g, '');
@@ -85,17 +87,19 @@ describe('study materials migration (050)', () => {
     }
   });
 
-  it('lets only admins write to the cover image bucket', () => {
+  it('creates the cover image bucket and leaves write access to the admin-only storage policies (031)', () => {
     expect(statements).toContain(`VALUES ('${STUDY_IMAGE_BUCKET}', '${STUDY_IMAGE_BUCKET}', true, ${STUDY_IMAGE_MAX_BYTES},`);
     const types = statements.match(/ARRAY\[([^\]]*)\]/);
     expect(types![1].split(',').map((t) => t.trim().replace(/'/g, ''))).toEqual([...STUDY_IMAGE_TYPES]);
 
-    const policies = statements.match(/CREATE POLICY[^;]*ON storage\.objects[^;]*;/g) ?? [];
-    expect(policies).toHaveLength(4);
-    for (const policy of policies) {
-      expect(policy).toContain('TO authenticated');
-      expect(policy).toContain(`bucket_id = '${STUDY_IMAGE_BUCKET}' AND public.is_admin()`);
+    // 050 adds no storage policy of its own …
+    expect(statements).not.toMatch(/POLICY[^;]*ON storage\.objects/);
+    // … because 031 already lets admins (and only admins) write to every bucket
+    // that is not opened to member uploads, and none is.
+    for (const op of ['INSERT', 'UPDATE', 'DELETE']) {
+      expect(storageMigration).toMatch(new RegExp(`"storage_admin_${op.toLowerCase()}" ON storage\\.objects\\s+FOR ${op} TO authenticated[^;]*public\\.is_admin\\(\\)`));
     }
+    expect(storageMigration).toMatch(/storage_member_upload_buckets\(\)[\s\S]*?SELECT ARRAY\[\]::text\[\]/);
   });
 
   it('enforces the same limits as the client', () => {
@@ -112,8 +116,8 @@ describe('study materials migration (050)', () => {
     expect(statements).toContain(`'post'`);
   });
 
-  it('requires and server-stamps the upload-rights confirmation on new posts', () => {
-    expect(statements).toMatch(/IF TG_OP = 'INSERT' THEN\s+IF NEW\.rights_confirmed_at IS NULL THEN\s+RAISE EXCEPTION/);
+  it('requires and server-stamps the upload-rights confirmation on posts admins create', () => {
+    expect(statements).toMatch(/ELSIF public\.is_admin\(\) THEN\s+RAISE EXCEPTION 'confirm that you created this material/);
     expect(statements).toMatch(/NEW\.rights_confirmed_at := now\(\);\s+NEW\.rights_confirmed_by := auth\.uid\(\);/);
   });
 

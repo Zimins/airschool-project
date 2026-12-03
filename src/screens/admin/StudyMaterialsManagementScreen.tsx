@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import {
   View,
   Text,
@@ -11,19 +11,18 @@ import {
   Platform,
   Modal,
   Image,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
-import Markdown from 'react-native-markdown-display';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { theme } from '../../styles/theme';
-import { markdownStyles } from '../../styles/markdown';
 import { RootStackParamList } from '../../navigation/AppNavigator';
 import { confirmDelete, deleteAccessibilityLabel } from '../../utils/confirmDelete';
 import { useAuth } from '../../context/AuthContext';
 import UploadRightsCheckbox from '../../components/UploadRightsCheckbox';
-import StudyDisclaimer from '../../components/StudyDisclaimer';
+import StudyPostArticle, { StudyPostArticleData } from '../../components/StudyPostArticle';
 import { CategoryBadge, StudyCover } from '../../components/StudyPostCard';
 import { requestMediaLibraryPermission } from '../../services/ImageUploadService';
 import {
@@ -94,7 +93,6 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   const [draft, setDraft] = useState<StudyPostDraft>(emptyDraft());
   const [slugTouched, setSlugTouched] = useState(false);
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
-  const [preview, setPreview] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
   // Images uploaded while this form was open; removed again if never saved.
@@ -122,7 +120,6 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
     setSlugTouched(Boolean(post));
     // Confirm the rights again every time something is published.
     setRightsConfirmed(false);
-    setPreview(false);
     uploadedThisSession.current = [];
     setShowForm(true);
   };
@@ -255,217 +252,239 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
         ? slugifyStudyTitle(draft.title)
         : '';
 
+  // Two columns (form | live preview) when there is room, else the preview
+  // sits right under the content field. Either way it re-renders as you type;
+  // useDeferredValue keeps typing responsive on long posts.
+  const { width } = useWindowDimensions();
+  const wideEditor = width >= 1100;
+  const previewDraft = useDeferredValue(draft);
+  const previewPost: StudyPostArticleData = {
+    title: previewDraft.title,
+    author: previewDraft.author,
+    category: previewDraft.category,
+    content: previewDraft.content,
+    cover_image_url: previewDraft.cover_image_url,
+    created_at: editing?.created_at ?? new Date().toISOString(),
+  };
+
+  const renderLivePreview = () => (
+    <View style={styles.previewPage} testID="study-live-preview">
+      <StudyPostArticle post={previewPost} preview />
+    </View>
+  );
+
   const renderForm = () => (
     <Modal visible={showForm} animationType="slide" transparent onRequestClose={handleCancel}>
       <View style={styles.formOverlay}>
-        <ScrollView style={styles.formModal} contentContainerStyle={styles.formContent} showsVerticalScrollIndicator={false}>
+        <View style={[styles.formModal, wideEditor && styles.formModalWide]}>
           <View style={styles.formHeader}>
             <Text style={styles.formTitle}>{editing ? 'Edit Post' : 'New Post'}</Text>
             <TouchableOpacity onPress={handleCancel} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Title *</Text>
-            <TextInput
-              style={styles.input}
-              value={draft.title}
-              onChangeText={handleTitleChange}
-              placeholder="e.g. Reading a METAR in 5 minutes"
-              maxLength={STUDY_POST_LIMITS.title}
-              accessibilityLabel="Title"
-              testID="study-form-title"
-            />
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>URL</Text>
-            <View style={styles.slugRow}>
-              <Text style={styles.slugPrefix}>/study/</Text>
-              <TextInput
-                style={[styles.input, styles.slugInput]}
-                value={draft.slug}
-                onChangeText={(slug) => {
-                  setSlugTouched(true);
-                  updateDraft({ slug });
-                }}
-                onBlur={() => draft.slug.trim() && updateDraft({ slug: slugifyStudyTitle(draft.slug) })}
-                placeholder="generated-from-the-title"
-                autoCapitalize="none"
-                autoCorrect={false}
-                maxLength={STUDY_POST_LIMITS.slug}
-                accessibilityLabel="URL slug"
-                testID="study-form-slug"
-              />
-            </View>
-            <Text style={styles.helperText}>
-              {slugPreview ? `Shareable link: ${studyPostPath(slugPreview)}. ` : ''}
-              {editing
-                ? 'Changing it breaks links that were already shared.'
-                : 'Lowercase letters, numbers and hyphens.'}
-            </Text>
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Author *</Text>
-            <TextInput
-              style={styles.input}
-              value={draft.author}
-              onChangeText={(author) => updateDraft({ author })}
-              placeholder="Author name"
-              maxLength={STUDY_POST_LIMITS.author}
-              accessibilityLabel="Author"
-              testID="study-form-author"
-            />
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Category *</Text>
-            <View style={styles.categoryGrid}>
-              {STUDY_CATEGORIES.map((category) => {
-                const active = draft.category === category;
-                return (
-                  <TouchableOpacity
-                    key={category}
-                    style={[styles.categoryButton, active && styles.categoryButtonActive]}
-                    onPress={() => updateDraft({ category })}
-                    accessibilityRole="radio"
-                    aria-checked={active}
-                  >
-                    <Text style={[styles.categoryButtonText, active && styles.categoryButtonTextActive]}>{category}</Text>
-                  </TouchableOpacity>
-                );
-              })}
-            </View>
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Summary</Text>
-            <TextInput
-              style={[styles.input, styles.summaryInput]}
-              value={draft.summary}
-              onChangeText={(summary) => updateDraft({ summary })}
-              placeholder="One or two sentences shown in the list. If empty, the start of the post is used."
-              multiline
-              textAlignVertical="top"
-              maxLength={STUDY_POST_LIMITS.summary}
-              accessibilityLabel="Summary"
-              testID="study-form-summary"
-            />
-            <Text style={styles.helperText}>
-              {draft.summary.length} / {STUDY_POST_LIMITS.summary} characters
-            </Text>
-          </View>
-
-          <View style={styles.formGroup}>
-            <Text style={styles.label}>Cover image</Text>
-            {draft.cover_image_url ? (
-              <StudyCover post={{ ...draft, title: draft.title || 'this post' }} style={styles.coverPreview} />
-            ) : (
-              <Text style={styles.helperText}>No cover image. The list shows a placeholder for the category.</Text>
-            )}
-            <View style={styles.coverActions}>
-              <TouchableOpacity
-                style={[styles.secondaryButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
-                onPress={handlePickCover}
-                disabled={!rightsConfirmed || busy}
-                accessibilityRole="button"
-                testID="study-form-upload-cover"
-              >
-                {uploading ? (
-                  <ActivityIndicator size="small" color={theme.colors.text} />
-                ) : (
-                  <Ionicons name="image-outline" size={18} color={theme.colors.text} />
-                )}
-                <Text style={styles.secondaryButtonText}>
-                  {draft.cover_image_url ? 'Replace image' : 'Upload image'}
-                </Text>
-              </TouchableOpacity>
-              {draft.cover_image_url && (
-                <TouchableOpacity
-                  style={[styles.secondaryButton, busy && styles.buttonDisabled]}
-                  onPress={() => updateDraft({ cover_image_url: null })}
-                  disabled={busy}
-                  accessibilityRole="button"
-                >
-                  <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
-                  <Text style={styles.secondaryButtonText}>Remove</Text>
-                </TouchableOpacity>
-              )}
-            </View>
-            <Text style={styles.helperText}>JPEG, PNG, WebP or GIF, up to 5 MB. Wide images (16:9) work best.</Text>
-          </View>
-
-          <View style={styles.formGroup}>
-            <View style={styles.contentHeader}>
-              <Text style={styles.label}>Content *</Text>
-              <View style={styles.modeToggle}>
-                {(['Edit', 'Preview'] as const).map((mode) => {
-                  const active = (mode === 'Preview') === preview;
-                  return (
-                    <TouchableOpacity
-                      key={mode}
-                      style={[styles.modeButton, active && styles.modeButtonActive]}
-                      onPress={() => setPreview(mode === 'Preview')}
-                      accessibilityRole="button"
-                      aria-selected={active}
-                    >
-                      <Text style={[styles.modeButtonText, active && styles.modeButtonTextActive]}>{mode}</Text>
-                    </TouchableOpacity>
-                  );
-                })}
-              </View>
-            </View>
-            {preview ? (
-              <View style={styles.previewBox}>
-                <Markdown style={markdownStyles}>{draft.content || '_Nothing to preview yet._'}</Markdown>
-                <StudyDisclaimer style={styles.previewDisclaimer} />
-              </View>
-            ) : (
-              <TextInput
-                style={[styles.input, styles.textArea]}
-                value={draft.content}
-                onChangeText={(content) => updateDraft({ content })}
-                placeholder="Write the post in Markdown"
-                multiline
-                textAlignVertical="top"
-                accessibilityLabel="Content"
-                testID="study-form-content"
-              />
-            )}
-            <Text style={styles.helperText}>
-              Markdown: ## Heading, **bold**, - list item, [link](https://…), ![image](https://…). HTML is not
-              rendered. The disclaimer is added under every post automatically.
-            </Text>
-          </View>
-
-          <View style={styles.rightsBox}>
-            <UploadRightsCheckbox checked={rightsConfirmed} onChange={setRightsConfirmed} disabled={busy} />
-            {!rightsConfirmed && (
-              <Text style={styles.helperText}>Required before you upload an image or publish.</Text>
-            )}
-          </View>
-
-          <View style={styles.formActions}>
-            <TouchableOpacity style={styles.cancelButton} onPress={handleCancel} disabled={saving} accessibilityRole="button">
-              <Text style={styles.cancelButtonText}>Cancel</Text>
-            </TouchableOpacity>
-            <TouchableOpacity
-              style={[styles.submitButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
-              onPress={handleSubmit}
-              disabled={!rightsConfirmed || busy}
-              accessibilityRole="button"
-              testID="study-form-submit"
+          <View style={[styles.formBody, wideEditor && styles.formBodyWide]}>
+            <ScrollView
+              style={[styles.formScroll, wideEditor && styles.formScrollWide]}
+              contentContainerStyle={styles.formContent}
+              showsVerticalScrollIndicator={false}
             >
-              {saving ? (
-                <ActivityIndicator size="small" color="white" />
-              ) : (
-                <Text style={styles.submitButtonText}>{editing ? 'Update' : 'Publish'}</Text>
-              )}
-            </TouchableOpacity>
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Title *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={draft.title}
+                  onChangeText={handleTitleChange}
+                  placeholder="e.g. Reading a METAR in 5 minutes"
+                  maxLength={STUDY_POST_LIMITS.title}
+                  accessibilityLabel="Title"
+                  testID="study-form-title"
+                />
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>URL</Text>
+                <View style={styles.slugRow}>
+                  <Text style={styles.slugPrefix}>/study/</Text>
+                  <TextInput
+                    style={[styles.input, styles.slugInput]}
+                    value={draft.slug}
+                    onChangeText={(slug) => {
+                      setSlugTouched(true);
+                      updateDraft({ slug });
+                    }}
+                    onBlur={() => draft.slug.trim() && updateDraft({ slug: slugifyStudyTitle(draft.slug) })}
+                    placeholder="generated-from-the-title"
+                    autoCapitalize="none"
+                    autoCorrect={false}
+                    maxLength={STUDY_POST_LIMITS.slug}
+                    accessibilityLabel="URL slug"
+                    testID="study-form-slug"
+                  />
+                </View>
+                <Text style={styles.helperText}>
+                  {slugPreview ? `Shareable link: ${studyPostPath(slugPreview)}. ` : ''}
+                  {editing
+                    ? 'Changing it breaks links that were already shared.'
+                    : 'Lowercase letters, numbers and hyphens.'}
+                </Text>
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Author *</Text>
+                <TextInput
+                  style={styles.input}
+                  value={draft.author}
+                  onChangeText={(author) => updateDraft({ author })}
+                  placeholder="Author name"
+                  maxLength={STUDY_POST_LIMITS.author}
+                  accessibilityLabel="Author"
+                  testID="study-form-author"
+                />
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Category *</Text>
+                <View style={styles.categoryGrid}>
+                  {STUDY_CATEGORIES.map((category) => {
+                    const active = draft.category === category;
+                    return (
+                      <TouchableOpacity
+                        key={category}
+                        style={[styles.categoryButton, active && styles.categoryButtonActive]}
+                        onPress={() => updateDraft({ category })}
+                        accessibilityRole="radio"
+                        aria-checked={active}
+                      >
+                        <Text style={[styles.categoryButtonText, active && styles.categoryButtonTextActive]}>{category}</Text>
+                      </TouchableOpacity>
+                    );
+                  })}
+                </View>
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Summary</Text>
+                <TextInput
+                  style={[styles.input, styles.summaryInput]}
+                  value={draft.summary}
+                  onChangeText={(summary) => updateDraft({ summary })}
+                  placeholder="One or two sentences shown in the list. If empty, the start of the post is used."
+                  multiline
+                  textAlignVertical="top"
+                  maxLength={STUDY_POST_LIMITS.summary}
+                  accessibilityLabel="Summary"
+                  testID="study-form-summary"
+                />
+                <Text style={styles.helperText}>
+                  {draft.summary.length} / {STUDY_POST_LIMITS.summary} characters
+                </Text>
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Cover image</Text>
+                {draft.cover_image_url ? (
+                  <StudyCover post={{ ...draft, title: draft.title || 'this post' }} style={styles.coverPreview} />
+                ) : (
+                  <Text style={styles.helperText}>No cover image. The list shows a placeholder for the category.</Text>
+                )}
+                <View style={styles.coverActions}>
+                  <TouchableOpacity
+                    style={[styles.secondaryButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
+                    onPress={handlePickCover}
+                    disabled={!rightsConfirmed || busy}
+                    accessibilityRole="button"
+                    testID="study-form-upload-cover"
+                  >
+                    {uploading ? (
+                      <ActivityIndicator size="small" color={theme.colors.text} />
+                    ) : (
+                      <Ionicons name="image-outline" size={18} color={theme.colors.text} />
+                    )}
+                    <Text style={styles.secondaryButtonText}>
+                      {draft.cover_image_url ? 'Replace image' : 'Upload image'}
+                    </Text>
+                  </TouchableOpacity>
+                  {draft.cover_image_url && (
+                    <TouchableOpacity
+                      style={[styles.secondaryButton, busy && styles.buttonDisabled]}
+                      onPress={() => updateDraft({ cover_image_url: null })}
+                      disabled={busy}
+                      accessibilityRole="button"
+                    >
+                      <Ionicons name="trash-outline" size={18} color={theme.colors.error} />
+                      <Text style={styles.secondaryButtonText}>Remove</Text>
+                    </TouchableOpacity>
+                  )}
+                </View>
+                <Text style={styles.helperText}>JPEG, PNG, WebP or GIF, up to 5 MB. Wide images (16:9) work best.</Text>
+              </View>
+
+              <View style={styles.formGroup}>
+                <Text style={styles.label}>Content *</Text>
+                <TextInput
+                  style={[styles.input, styles.textArea, wideEditor && styles.textAreaWide]}
+                  value={draft.content}
+                  onChangeText={(content) => updateDraft({ content })}
+                  placeholder="Write the post in Markdown"
+                  multiline
+                  textAlignVertical="top"
+                  accessibilityLabel="Content"
+                  testID="study-form-content"
+                />
+                <Text style={styles.helperText}>
+                  Markdown: ## Heading, **bold**, *italic*, - list item, &gt; quote, [link](https://…),
+                  ![image](https://…). HTML is not rendered. The disclaimer is added under every post automatically.
+                </Text>
+                {!wideEditor && (
+                  <View style={styles.inlinePreview}>
+                    <View style={styles.previewLabelRow}>
+                      <Ionicons name="eye-outline" size={16} color={theme.colors.textSecondary} />
+                      <Text style={styles.previewLabel}>Live preview</Text>
+                    </View>
+                    {renderLivePreview()}
+                  </View>
+                )}
+              </View>
+
+              <View style={styles.rightsBox}>
+                <UploadRightsCheckbox checked={rightsConfirmed} onChange={setRightsConfirmed} disabled={busy} />
+                {!rightsConfirmed && (
+                  <Text style={styles.helperText}>Required before you upload an image or publish.</Text>
+                )}
+              </View>
+
+              <View style={styles.formActions}>
+                <TouchableOpacity style={styles.cancelButton} onPress={handleCancel} disabled={saving} accessibilityRole="button">
+                  <Text style={styles.cancelButtonText}>Cancel</Text>
+                </TouchableOpacity>
+                <TouchableOpacity
+                  style={[styles.submitButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
+                  onPress={handleSubmit}
+                  disabled={!rightsConfirmed || busy}
+                  accessibilityRole="button"
+                  testID="study-form-submit"
+                >
+                  {saving ? (
+                    <ActivityIndicator size="small" color="white" />
+                  ) : (
+                    <Text style={styles.submitButtonText}>{editing ? 'Update' : 'Publish'}</Text>
+                  )}
+                </TouchableOpacity>
+              </View>
+            </ScrollView>
+            {wideEditor && (
+              <ScrollView style={styles.previewPane} contentContainerStyle={styles.previewPaneContent}>
+                <View style={styles.previewLabelRow}>
+                  <Ionicons name="eye-outline" size={16} color={theme.colors.textSecondary} />
+                  <Text style={styles.previewLabel}>Live preview</Text>
+                  <Text style={styles.previewHint}>Updates as you type — this is how the post will look.</Text>
+                </View>
+                {renderLivePreview()}
+              </ScrollView>
+            )}
           </View>
-        </ScrollView>
+        </View>
       </View>
     </Modal>
   );
@@ -734,8 +753,9 @@ const styles = StyleSheet.create({
   formModal: {
     backgroundColor: theme.colors.white,
     borderRadius: 12,
-    maxHeight: '92%',
+    height: '92%',
     width: '100%',
+    overflow: 'hidden',
     shadowColor: '#000',
     shadowOffset: { width: 0, height: 4 },
     shadowOpacity: 0.3,
@@ -745,6 +765,25 @@ const styles = StyleSheet.create({
       maxWidth: 760,
     }),
   },
+  formModalWide: {
+    maxWidth: 1440,
+  },
+  formBody: {
+    flex: 1,
+    minHeight: 0,
+  },
+  formBodyWide: {
+    flexDirection: 'row',
+  },
+  formScroll: {
+    flex: 1,
+  },
+  formScrollWide: {
+    flexGrow: 0,
+    flexBasis: 560,
+    borderRightWidth: 1,
+    borderRightColor: theme.colors.border,
+  },
   formContent: {
     padding: 20,
   },
@@ -752,7 +791,10 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: 20,
+    paddingHorizontal: 20,
+    paddingVertical: 14,
+    borderBottomWidth: 1,
+    borderBottomColor: theme.colors.border,
   },
   formTitle: {
     fontSize: 20,
@@ -800,6 +842,10 @@ const styles = StyleSheet.create({
   textArea: {
     height: 260,
     textAlignVertical: 'top',
+    lineHeight: 22,
+  },
+  textAreaWide: {
+    height: 420,
   },
   coverPreview: {
     borderRadius: 8,
@@ -835,42 +881,42 @@ const styles = StyleSheet.create({
     color: theme.colors.white,
     fontWeight: '600',
   },
-  contentHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
-    alignItems: 'center',
-    marginBottom: 8,
+  previewPane: {
+    flex: 1,
+    backgroundColor: theme.colors.background,
   },
-  modeToggle: {
+  previewPaneContent: {
+    padding: 24,
+  },
+  previewLabelRow: {
     flexDirection: 'row',
+    alignItems: 'center',
+    flexWrap: 'wrap',
+    gap: 6,
+    marginBottom: 12,
+  },
+  previewLabel: {
+    fontSize: 13,
+    fontWeight: '600',
+    color: theme.colors.textSecondary,
+    textTransform: 'uppercase',
+    letterSpacing: 0.5,
+  },
+  previewHint: {
+    fontSize: 12,
+    color: theme.colors.textSecondary,
+  },
+  previewPage: {
+    width: '100%',
+    maxWidth: 800,
+    alignSelf: 'center',
+    backgroundColor: theme.colors.surface,
+    borderRadius: theme.borderRadius.lg,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    borderRadius: 8,
     overflow: 'hidden',
   },
-  modeButton: {
-    paddingHorizontal: 14,
-    paddingVertical: 6,
-  },
-  modeButtonActive: {
-    backgroundColor: theme.colors.primary,
-  },
-  modeButtonText: {
-    fontSize: 13,
-    color: theme.colors.text,
-  },
-  modeButtonTextActive: {
-    color: theme.colors.white,
-    fontWeight: '600',
-  },
-  previewBox: {
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: 8,
-    padding: 16,
-    minHeight: 260,
-  },
-  previewDisclaimer: {
+  inlinePreview: {
     marginTop: 16,
   },
   rightsBox: {

@@ -13,18 +13,10 @@ import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import * as Linking from 'expo-linking';
-import Markdown from 'react-native-markdown-display';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { theme } from '../styles/theme';
-import { markdownStyles } from '../styles/markdown';
-import StudyDisclaimer from '../components/StudyDisclaimer';
-import { CategoryBadge, StudyCover } from '../components/StudyPostCard';
-import {
-  StudyMaterialService,
-  StudyPost,
-  formatStudyDate,
-  studyPostPath,
-} from '../services/StudyMaterialService';
+import StudyPostArticle from '../components/StudyPostArticle';
+import { StudyMaterialService, StudyPost, studyPostPath } from '../services/StudyMaterialService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'StudyPost'>;
 type StudyPostRouteProp = RouteProp<RootStackParamList, 'StudyPost'>;
@@ -143,24 +135,7 @@ const StudyPostScreen = () => {
       );
     }
 
-    return (
-      <>
-        <StudyCover post={post} style={styles.cover} />
-        <View style={styles.article}>
-          <View style={styles.metaRow}>
-            <CategoryBadge category={post.category} />
-            <Text style={styles.meta}>{formatStudyDate(post.created_at)}</Text>
-          </View>
-          <Text style={styles.title} role="heading" aria-level={1} testID="study-post-title">
-            {post.title}
-          </Text>
-          <Text style={styles.author}>By {post.author}</Text>
-          <View style={styles.divider} />
-          <Markdown style={markdownStyles}>{post.content}</Markdown>
-          <StudyDisclaimer style={styles.disclaimer} />
-        </View>
-      </>
-    );
+    return <StudyPostArticle post={post} />;
   };
 
   return (
@@ -254,41 +229,6 @@ const styles = StyleSheet.create({
     borderRadius: theme.borderRadius.lg,
     overflow: 'hidden',
     ...theme.shadow.sm,
-  },
-  cover: {
-    aspectRatio: 2,
-  },
-  article: {
-    padding: theme.spacing.lg,
-  },
-  metaRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
-    marginBottom: theme.spacing.sm,
-  },
-  meta: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
-  },
-  title: {
-    fontSize: theme.fontSize.xxxl,
-    fontWeight: 'bold',
-    color: theme.colors.text,
-    lineHeight: 40,
-    marginBottom: theme.spacing.xs,
-  },
-  author: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
-  },
-  divider: {
-    height: 1,
-    backgroundColor: theme.colors.border,
-    marginVertical: theme.spacing.lg,
-  },
-  disclaimer: {
-    marginTop: theme.spacing.xl,
   },
   statusIndicator: {
     marginVertical: theme.spacing.xxl,

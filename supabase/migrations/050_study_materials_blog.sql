@@ -7,7 +7,8 @@
 --     cover_image_url      → cover image (optional; the app shows a placeholder)
 --     rights_confirmed_at  → when the author confirmed "I created this material
 --     rights_confirmed_by     or have permission to share it." (required for
---                            new posts; stamped by the server, not the client)
+--                            posts an admin creates through the API; stamped
+--                            by the server, not the client)
 --   Existing rows get a slug generated from their title. Their legacy counters
 --   (likes/comments/views/attachments) stay in the table but are no longer
 --   shown. rights_confirmed_at stays NULL for them: nobody confirmed it.
@@ -15,13 +16,16 @@
 --   policies from 026 are re-created here so this file guarantees the rule on
 --   its own; anon additionally loses table write privileges (defense in depth,
 --   TRUNCATE is not covered by RLS at all).
--- * Cover images live in the public storage bucket "study-images". Anyone can
---   view them through the public URL; only admins can upload, replace or
---   delete objects in it. Limits: 5 MB, JPEG/PNG/WebP/GIF.
+-- * Cover images live in the public storage bucket "study-images" (5 MB,
+--   JPEG/PNG/WebP/GIF). Anyone can view them through the public URL. Who may
+--   write is decided by the storage policies of migration 031: admins can
+--   upload, replace and delete in every bucket; members only in buckets listed
+--   in public.storage_member_upload_buckets(), which does not include this one.
 --
 -- Limits mirror STUDY_POST_LIMITS / slugifyStudyTitle in
 -- src/services/StudyMaterialService.ts (tests/contracts/study-materials.test.ts
--- keeps them in sync). Requires migration 026 (public.is_admin()).
+-- keeps them in sync). Requires migrations 026 (public.is_admin()) and 031
+-- (storage policies). Checks: supabase/tests/security/50_study_materials_blog.sql.
 -- Safe to re-run.
 
 -- ---------------------------------------------------------------------------
@@ -115,6 +119,13 @@ BEGIN
   NEW.summary         := nullif(regexp_replace(btrim(coalesce(NEW.summary, '')), '\s+', ' ', 'g'), '');
   NEW.cover_image_url := nullif(btrim(coalesce(NEW.cover_image_url, '')), '');
 
+  -- Optional write-time sanitizer (the project's sanitize_study_material
+  -- trigger already covers title, author and content).
+  IF NEW.summary IS NOT NULL AND to_regprocedure('public.sanitize_line(text, integer)') IS NOT NULL THEN
+    EXECUTE 'SELECT public.sanitize_line($1, $2)' INTO NEW.summary USING NEW.summary, 300;
+    NEW.summary := nullif(NEW.summary, '');
+  END IF;
+
   IF NEW.title = '' OR NEW.author = '' OR NEW.content = '' THEN
     RAISE EXCEPTION 'title, author and content are required' USING ERRCODE = 'check_violation';
   END IF;
@@ -146,17 +157,22 @@ BEGIN
     NEW.slug := public.unique_study_slug(public.slugify_study_title(NEW.title), NEW.id);
   END IF;
 
-  -- Upload rights: every new post needs the confirmation. The client sends any
-  -- timestamp; the server records its own time and the confirming user.
-  -- On UPDATE a new confirmation is stamped the same way; omitting it keeps the
-  -- previous one (it cannot be cleared).
+  -- Upload rights: a post an admin creates through the API needs the
+  -- confirmation. (Everyone else is rejected by RLS right after this trigger;
+  -- rows the database owner inserts — SQL editor, seeds — carry none.) The
+  -- client sends any timestamp; the server records its own time and the
+  -- confirming user. On UPDATE a new confirmation is stamped the same way;
+  -- omitting it keeps the previous one (it cannot be cleared).
   IF TG_OP = 'INSERT' THEN
-    IF NEW.rights_confirmed_at IS NULL THEN
+    IF NEW.rights_confirmed_at IS NOT NULL THEN
+      NEW.rights_confirmed_at := now();
+      NEW.rights_confirmed_by := auth.uid();
+    ELSIF public.is_admin() THEN
       RAISE EXCEPTION 'confirm that you created this material or have permission to share it'
         USING ERRCODE = 'check_violation';
+    ELSE
+      NEW.rights_confirmed_by := NULL;
     END IF;
-    NEW.rights_confirmed_at := now();
-    NEW.rights_confirmed_by := auth.uid();
   ELSIF NEW.rights_confirmed_at IS NULL THEN
     NEW.rights_confirmed_at := OLD.rights_confirmed_at;
     NEW.rights_confirmed_by := OLD.rights_confirmed_by;
@@ -202,7 +218,7 @@ CREATE POLICY "study_materials_admin_delete" ON public.study_materials
   FOR DELETE TO authenticated USING (public.is_admin());
 
 -- ---------------------------------------------------------------------------
--- 5. Storage: cover images (admin-only writes)
+-- 5. Storage: cover image bucket (write access: migration 031)
 -- ---------------------------------------------------------------------------
 INSERT INTO storage.buckets (id, name, public, file_size_limit, allowed_mime_types)
 VALUES ('study-images', 'study-images', true, 5242880,
@@ -211,21 +227,3 @@ ON CONFLICT (id) DO UPDATE
   SET public             = EXCLUDED.public,
       file_size_limit    = EXCLUDED.file_size_limit,
       allowed_mime_types = EXCLUDED.allowed_mime_types;
-
--- Public URLs of a public bucket are served without RLS; these policies only
--- govern the storage API (list, upload, replace, delete).
-DROP POLICY IF EXISTS "study_images_admin_select" ON storage.objects;
-DROP POLICY IF EXISTS "study_images_admin_insert" ON storage.objects;
-DROP POLICY IF EXISTS "study_images_admin_update" ON storage.objects;
-DROP POLICY IF EXISTS "study_images_admin_delete" ON storage.objects;
-
-CREATE POLICY "study_images_admin_select" ON storage.objects
-  FOR SELECT TO authenticated USING (bucket_id = 'study-images' AND public.is_admin());
-CREATE POLICY "study_images_admin_insert" ON storage.objects
-  FOR INSERT TO authenticated WITH CHECK (bucket_id = 'study-images' AND public.is_admin());
-CREATE POLICY "study_images_admin_update" ON storage.objects
-  FOR UPDATE TO authenticated
-  USING (bucket_id = 'study-images' AND public.is_admin())
-  WITH CHECK (bucket_id = 'study-images' AND public.is_admin());
-CREATE POLICY "study_images_admin_delete" ON storage.objects
-  FOR DELETE TO authenticated USING (bucket_id = 'study-images' AND public.is_admin());
