@@ -17,6 +17,7 @@ const ROOT_STACK_ROUTES = [
   'Admin',
   'CommunityBoard',
   'StudyBoard',
+  'StudyPost',
   'Terms',
   'Privacy',
   'CommunityGuidelines',

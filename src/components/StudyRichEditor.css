@@ -1,0 +1,109 @@
+/*
+ * Study Materials editor: Milkdown's "frame" theme, re-coloured with the app
+ * theme (src/styles/theme.ts) and with typography matching the published page
+ * (src/styles/markdown.ts), so the editor looks like the post readers see.
+ */
+.study-rich-editor .milkdown {
+  --crepe-color-background: transparent;
+  --crepe-color-on-background: #0f172a;
+  --crepe-color-surface: #ffffff;
+  --crepe-color-surface-low: #f8fafc;
+  --crepe-color-on-surface: #0f172a;
+  --crepe-color-on-surface-variant: #64748b;
+  --crepe-color-outline: #94a3b8;
+  --crepe-color-primary: #4f46e5;
+  --crepe-color-secondary: #e0e7ff;
+  --crepe-color-on-secondary: #312e81;
+  --crepe-color-inverse: #f1f5f9;
+  --crepe-color-on-inverse: #0f172a;
+  --crepe-color-inline-code: #0f172a;
+  --crepe-color-error: #dc2626;
+  --crepe-color-hover: #f1f5f9;
+  --crepe-color-selected: #e0e7ff;
+  --crepe-color-inline-area: #f1f5f9;
+  --crepe-font-title: inherit;
+  --crepe-font-default: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+  --crepe-font-code: Menlo, Monaco, Consolas, 'Courier New', monospace;
+  --crepe-base-font-size: 16px;
+}
+
+.study-rich-editor .milkdown .ProseMirror {
+  padding: 0 0 24px;
+  min-height: 320px;
+  line-height: 24px;
+  outline: none;
+}
+
+.study-rich-editor .milkdown .ProseMirror p {
+  font-size: 16px;
+  line-height: 24px;
+  padding: 0;
+  margin: 0 0 8px;
+}
+
+.study-rich-editor .milkdown .ProseMirror h2 {
+  font-size: 20px;
+  line-height: 28px;
+  font-weight: 700;
+  margin: 16px 0 8px;
+  padding: 0;
+}
+
+.study-rich-editor .milkdown .ProseMirror h3 {
+  font-size: 18px;
+  line-height: 26px;
+  font-weight: 600;
+  margin: 8px 0 4px;
+  padding: 0;
+}
+
+.study-rich-editor .milkdown .ProseMirror a {
+  color: #6366f1;
+}
+
+.study-rich-editor .milkdown .ProseMirror code {
+  font-family: var(--crepe-font-code);
+  font-size: 14px;
+  background: #f8fafc;
+  border-radius: 6px;
+  padding: 0 4px;
+}
+
+.study-rich-editor .milkdown .ProseMirror pre {
+  background: #f8fafc;
+  border: 1px solid #e2e8f0;
+  border-radius: 6px;
+  padding: 16px;
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.study-rich-editor .milkdown .ProseMirror pre code {
+  background: none;
+  padding: 0;
+}
+
+.study-rich-editor .milkdown .ProseMirror blockquote {
+  background: #f8fafc;
+  border-left: 4px solid #6366f1;
+  padding: 4px 16px;
+  margin: 0 0 8px;
+}
+
+.study-rich-editor .milkdown .ProseMirror blockquote::before {
+  display: none;
+}
+
+.study-rich-editor .milkdown .ProseMirror ul,
+.study-rich-editor .milkdown .ProseMirror ol {
+  margin: 0 0 8px;
+}
+
+.study-rich-editor .milkdown .ProseMirror hr {
+  margin: 16px 0;
+}
+
+/* Placeholder on the empty line the cursor is on, Notion style. */
+.study-rich-editor .milkdown .ProseMirror .crepe-placeholder::before {
+  color: #94a3b8;
+}

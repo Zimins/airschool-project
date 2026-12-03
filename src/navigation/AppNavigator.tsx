@@ -8,6 +8,7 @@ import ForgotPasswordScreen from '../screens/ForgotPasswordScreen';
 import AdminDashboardScreen from '../screens/AdminDashboardScreen';
 import CommunityBoardScreen from '../screens/CommunityBoardScreen';
 import StudyBoardScreen from '../screens/StudyBoardScreen';
+import StudyPostScreen from '../screens/StudyPostScreen';
 import LegalDocumentScreen from '../screens/LegalDocumentScreen';
 
 /** Sidebar sections of the admin dashboard. */
@@ -22,6 +23,7 @@ export type RootStackParamList = {
   Admin: { initialMenu?: AdminMenu } | undefined;
   CommunityBoard: undefined;
   StudyBoard: undefined;
+  StudyPost: { slug: string };
   Terms: undefined;
   Privacy: undefined;
   CommunityGuidelines: undefined;
@@ -76,7 +78,12 @@ const AppNavigator = () => {
       <Stack.Screen
         name="StudyBoard"
         component={StudyBoardScreen}
-        options={{ title: 'Study Board' }}
+        options={{ title: 'Study Materials' }}
+      />
+      <Stack.Screen
+        name="StudyPost"
+        component={StudyPostScreen}
+        options={{ title: 'Study Materials' }}
       />
       <Stack.Screen
         name="Terms"

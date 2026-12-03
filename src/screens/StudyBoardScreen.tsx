@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   View,
   Text,
@@ -9,131 +9,76 @@ import {
   FlatList,
   Platform,
   ActivityIndicator,
+  useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
-import { supabase } from '../lib/supabase';
 import { theme } from '../styles/theme';
 import { RootStackParamList } from '../navigation/AppNavigator';
-import ContentDetailModal from '../components/ContentDetailModal';
-import { stripMarkdown } from '../utils/markdown';
 import { useAuth } from '../context/AuthContext';
+import StudyPostCard from '../components/StudyPostCard';
+import StudyDisclaimer from '../components/StudyDisclaimer';
+import { STUDY_CATEGORIES, StudyMaterialService, StudyPost } from '../services/StudyMaterialService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'StudyBoard'>;
 
-interface StudyMaterial {
-  id: string;
-  title: string;
-  author: string;
-  category: string;
-  content: string;
-  created_at: string;
-  likes: number;
-  comments: number;
-  views: number;
-  attachments?: number;
-}
+const CATEGORY_FILTERS = ['All', ...STUDY_CATEGORIES] as const;
+const CONTENT_MAX_WIDTH = 1200;
 
+const studyMaterialService = new StudyMaterialService();
+
+/**
+ * Study Materials: a blog of posts written by admins. Each card links to the
+ * post's own page (/study/<slug>). Writing happens in Admin → Study Materials;
+ * the "+" button is shown only to admins and RLS rejects everyone else.
+ */
 const StudyBoardScreen = () => {
   const navigation = useNavigation<NavigationProp>();
   const { state: authState } = useAuth();
-  // Study materials are curated by admins (see StudyMaterialsManagementScreen),
-  // so the add button is only meaningful for them.
   const isAdmin = authState.session?.role === 'admin';
+  const { width } = useWindowDimensions();
+  const columns = width >= 1100 ? 3 : width >= 700 ? 2 : 1;
+
   const [searchQuery, setSearchQuery] = useState('');
-  const [selectedCategory, setSelectedCategory] = useState('All');
-  const [materials, setMaterials] = useState<StudyMaterial[]>([]);
+  const [selectedCategory, setSelectedCategory] = useState<string>('All');
+  const [posts, setPosts] = useState<StudyPost[]>([]);
   const [loading, setLoading] = useState(true);
-  const [selectedMaterial, setSelectedMaterial] = useState<StudyMaterial | null>(null);
+  const [failed, setFailed] = useState(false);
 
-  // Initialize Supabase client
-
-  const categories = ['All', 'Written Test', 'Language', 'Navigation', 'Weather', 'Aircraft', 'Other'];
-
-  // Fetch study materials from Supabase
-  useEffect(() => {
-    const fetchMaterials = async () => {
-      try {
-        setLoading(true);
-        const { data, error } = await supabase
-          .from('study_materials')
-          .select('*')
-          .order('created_at', { ascending: false });
-
-        if (error) throw error;
-        setMaterials(data || []);
-      } catch (error) {
-        console.error('Error fetching study materials:', error);
-        setMaterials([]);
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchMaterials();
+  const loadPosts = useCallback(async () => {
+    try {
+      setLoading(true);
+      setFailed(false);
+      setPosts(await studyMaterialService.listPosts());
+    } catch (error) {
+      console.error('Error fetching study materials:', error);
+      setFailed(true);
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
-  const filteredMaterials = materials.filter(material => {
-    const matchesSearch = material.title.toLowerCase().includes(searchQuery.toLowerCase()) ||
-                         material.content.toLowerCase().includes(searchQuery.toLowerCase());
-    const matchesCategory = selectedCategory === 'All' || material.category === selectedCategory;
-    return matchesSearch && matchesCategory;
-  });
+  useEffect(() => {
+    loadPosts();
+  }, [loadPosts]);
 
-  const renderMaterial = ({ item }: { item: StudyMaterial }) => (
-    <TouchableOpacity
-      style={styles.materialCard}
-      onPress={() => setSelectedMaterial(item)}
-    >
-      <View style={styles.materialHeader}>
-        <Text style={styles.materialCategory}>{item.category}</Text>
-        <Text style={styles.materialDate}>
-          {new Date(item.created_at).toLocaleDateString()}
-        </Text>
-      </View>
-      <Text style={styles.materialTitle}>{item.title}</Text>
-      <Text style={styles.materialContent} numberOfLines={2}>{stripMarkdown(item.content)}</Text>
-      <View style={styles.materialFooter}>
-        <Text style={styles.materialAuthor}>by {item.author}</Text>
-        <View style={styles.materialStats}>
-          {item.attachments && item.attachments > 0 && (
-            <View style={styles.statItem}>
-              <Ionicons name="attach" size={16} color={theme.colors.textSecondary} />
-              <Text style={styles.statText}>{item.attachments}</Text>
-            </View>
-          )}
-          <View style={styles.statItem}>
-            <Ionicons name="heart-outline" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.statText}>{item.likes}</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Ionicons name="chatbubble-outline" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.statText}>{item.comments}</Text>
-          </View>
-          <View style={styles.statItem}>
-            <Ionicons name="eye-outline" size={16} color={theme.colors.textSecondary} />
-            <Text style={styles.statText}>{item.views}</Text>
-          </View>
-        </View>
-      </View>
-    </TouchableOpacity>
-  );
+  const filteredPosts = useMemo(() => {
+    const query = searchQuery.trim().toLowerCase();
+    return posts.filter((post) => {
+      const matchesCategory = selectedCategory === 'All' || post.category === selectedCategory;
+      const matchesSearch =
+        !query ||
+        post.title.toLowerCase().includes(query) ||
+        (post.summary ?? '').toLowerCase().includes(query) ||
+        post.content.toLowerCase().includes(query);
+      return matchesCategory && matchesSearch;
+    });
+  }, [posts, searchQuery, selectedCategory]);
 
-  return (
-    <View style={styles.container}>
-      <View style={styles.header}>
-        <TouchableOpacity onPress={() => navigation.goBack()} style={styles.backButton}>
-          <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
-        </TouchableOpacity>
-        <Text style={styles.headerTitle}>Study Board</Text>
-        <TouchableOpacity
-          style={styles.communityButton}
-          onPress={() => navigation.navigate('CommunityBoard')}
-        >
-          <Text style={styles.communityText}>Community</Text>
-        </TouchableOpacity>
-      </View>
+  const listHeader = (
+    <View style={styles.listHeader}>
+      <StudyDisclaimer />
 
       <View style={styles.searchContainer}>
         <Ionicons name="search" size={20} color={theme.colors.textSecondary} />
@@ -143,77 +88,107 @@ const StudyBoardScreen = () => {
           value={searchQuery}
           onChangeText={setSearchQuery}
           placeholderTextColor={theme.colors.textSecondary}
+          accessibilityLabel="Search study materials"
         />
       </View>
 
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        style={styles.categoriesContainer}
-        contentContainerStyle={{ paddingTop: theme.spacing.xs, paddingBottom: 0 }}
-      >
-        {categories.map((category) => (
-          <TouchableOpacity
-            key={category}
-            style={[
-              styles.categoryButton,
-              selectedCategory === category && styles.categoryButtonActive,
-            ]}
-            onPress={() => setSelectedCategory(category)}
-          >
-            <Text
-              style={[
-                styles.categoryText,
-                selectedCategory === category && styles.categoryTextActive,
-              ]}
+      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.categories}>
+        {CATEGORY_FILTERS.map((category) => {
+          const active = selectedCategory === category;
+          return (
+            <TouchableOpacity
+              key={category}
+              style={[styles.categoryButton, active && styles.categoryButtonActive]}
+              onPress={() => setSelectedCategory(category)}
+              accessibilityRole="button"
+              aria-selected={active}
             >
-              {category}
-            </Text>
-          </TouchableOpacity>
-        ))}
+              <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{category}</Text>
+            </TouchableOpacity>
+          );
+        })}
       </ScrollView>
+    </View>
+  );
 
-      {loading ? (
-        <View style={styles.loadingContainer}>
+  const renderStatus = () => {
+    if (loading) {
+      return (
+        <View style={styles.statusContainer}>
           <ActivityIndicator size="large" color={theme.colors.secondary} />
-          <Text style={styles.loadingText}>Loading study materials...</Text>
+          <Text style={styles.statusText}>Loading study materials...</Text>
         </View>
-      ) : filteredMaterials.length === 0 ? (
-        <View style={styles.emptyContainer}>
-          <Ionicons name="book-outline" size={64} color={theme.colors.textSecondary} />
-          <Text style={styles.emptyText}>No study materials found</Text>
+      );
+    }
+    if (failed) {
+      return (
+        <View style={styles.statusContainer}>
+          <Ionicons name="cloud-offline-outline" size={48} color={theme.colors.textSecondary} />
+          <Text style={styles.statusText}>We couldn't load study materials. Please try again.</Text>
+          <TouchableOpacity style={styles.retryButton} onPress={loadPosts} accessibilityRole="button">
+            <Text style={styles.retryButtonText}>Try Again</Text>
+          </TouchableOpacity>
         </View>
-      ) : (
-        <FlatList
-          data={filteredMaterials}
-          renderItem={renderMaterial}
-          keyExtractor={(item) => item.id}
-          contentContainerStyle={styles.materialsList}
-          showsVerticalScrollIndicator={false}
-        />
-      )}
+      );
+    }
+    return (
+      <View style={styles.statusContainer}>
+        <Ionicons name="book-outline" size={48} color={theme.colors.textSecondary} />
+        <Text style={styles.statusText}>No study materials found</Text>
+      </View>
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Go back"
+        >
+          <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
+        </TouchableOpacity>
+        <Text style={styles.headerTitle} role="heading" aria-level={1}>
+          Study Materials
+        </Text>
+        <TouchableOpacity
+          style={styles.communityButton}
+          onPress={() => navigation.navigate('CommunityBoard')}
+          accessibilityRole="button"
+        >
+          <Text style={styles.communityText}>Community</Text>
+        </TouchableOpacity>
+      </View>
+
+      <FlatList
+        key={`columns-${columns}`}
+        data={loading || failed ? [] : filteredPosts}
+        numColumns={columns}
+        renderItem={({ item }) => (
+          <View style={[styles.cell, { width: `${100 / columns}%` }]}>
+            <StudyPostCard post={item} />
+          </View>
+        )}
+        keyExtractor={(item) => item.id}
+        ListHeaderComponent={listHeader}
+        ListEmptyComponent={renderStatus()}
+        style={styles.list}
+        contentContainerStyle={styles.listContent}
+        showsVerticalScrollIndicator={false}
+      />
 
       {isAdmin && (
         <TouchableOpacity
           style={styles.fab}
           onPress={() => navigation.navigate('Admin', { initialMenu: 'materials' })}
           accessibilityRole="button"
-          accessibilityLabel="Add study material"
+          accessibilityLabel="Write a study material post"
+          testID="study-new-post-button"
         >
           <Ionicons name="add" size={24} color="white" />
         </TouchableOpacity>
-      )}
-
-      {selectedMaterial && (
-        <ContentDetailModal
-          visible={true}
-          onClose={() => setSelectedMaterial(null)}
-          title={selectedMaterial.title}
-          category={selectedMaterial.category}
-          author={selectedMaterial.author}
-          date={new Date(selectedMaterial.created_at).toLocaleDateString()}
-          content={selectedMaterial.content}
-        />
       )}
     </View>
   );
@@ -253,14 +228,31 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     fontWeight: '600',
   },
+  list: {
+    flex: 1,
+  },
+  listContent: {
+    width: '100%',
+    maxWidth: CONTENT_MAX_WIDTH,
+    alignSelf: 'center',
+    paddingHorizontal: theme.spacing.md - theme.spacing.sm / 2,
+    paddingBottom: theme.spacing.xxl * 2,
+  },
+  listHeader: {
+    paddingHorizontal: theme.spacing.sm / 2,
+    paddingTop: theme.spacing.md,
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
   searchContainer: {
     flexDirection: 'row',
     alignItems: 'center',
     backgroundColor: theme.colors.surface,
-    margin: theme.spacing.lg,
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
     borderRadius: theme.borderRadius.md,
+    borderWidth: 1,
+    borderColor: theme.colors.border,
     gap: theme.spacing.sm,
   },
   searchInput: {
@@ -268,24 +260,18 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.base,
     color: theme.colors.text,
   },
-  categoriesContainer: {
-    paddingHorizontal: theme.spacing.lg,
-    maxHeight: 60,
-    marginBottom: theme.spacing.md,
+  categories: {
+    gap: theme.spacing.sm,
   },
   categoryButton: {
     paddingHorizontal: theme.spacing.lg,
-    paddingVertical: theme.spacing.sm,
-    marginRight: theme.spacing.sm,
+    height: 40,
     borderRadius: theme.borderRadius.full,
     backgroundColor: theme.colors.surface,
     borderWidth: 1,
     borderColor: theme.colors.border,
-    height: 40,
     justifyContent: 'center',
     alignItems: 'center',
-    flexGrow: 0,
-    flexShrink: 0,
   },
   categoryButtonActive: {
     backgroundColor: theme.colors.secondary,
@@ -299,87 +285,30 @@ const styles = StyleSheet.create({
   categoryTextActive: {
     color: 'white',
   },
-  loadingContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.xl * 2,
-  },
-  loadingText: {
-    marginTop: theme.spacing.md,
-    fontSize: theme.fontSize.base,
-    color: theme.colors.textSecondary,
-  },
-  emptyContainer: {
-    flex: 1,
-    justifyContent: 'center',
-    alignItems: 'center',
-    paddingVertical: theme.spacing.xl * 2,
-  },
-  emptyText: {
-    marginTop: theme.spacing.md,
-    fontSize: theme.fontSize.base,
-    color: theme.colors.textSecondary,
-  },
-  materialsList: {
-    paddingHorizontal: theme.spacing.lg,
-    paddingBottom: theme.spacing.lg,
-    paddingTop: 0,
-  },
-  materialCard: {
-    backgroundColor: theme.colors.surface,
-    padding: theme.spacing.lg,
-    borderRadius: theme.borderRadius.md,
-    marginBottom: theme.spacing.md,
-    ...theme.shadow.sm,
-  },
-  materialHeader: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  cell: {
+    padding: theme.spacing.sm / 2,
     marginBottom: theme.spacing.sm,
   },
-  materialCategory: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.secondary,
-    fontWeight: '600',
-  },
-  materialDate: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
-  },
-  materialTitle: {
-    fontSize: theme.fontSize.lg,
-    fontWeight: 'bold',
-    color: theme.colors.text,
-    marginBottom: theme.spacing.sm,
-  },
-  materialContent: {
-    fontSize: theme.fontSize.base,
-    color: theme.colors.textSecondary,
-    lineHeight: 22,
-    marginBottom: theme.spacing.md,
-  },
-  materialFooter: {
-    flexDirection: 'row',
-    justifyContent: 'space-between',
+  statusContainer: {
     alignItems: 'center',
-  },
-  materialAuthor: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
-  },
-  materialStats: {
-    flexDirection: 'row',
+    justifyContent: 'center',
+    paddingVertical: theme.spacing.xxl,
     gap: theme.spacing.md,
   },
-  statItem: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  statText: {
-    fontSize: theme.fontSize.sm,
+  statusText: {
+    fontSize: theme.fontSize.base,
     color: theme.colors.textSecondary,
+    textAlign: 'center',
+  },
+  retryButton: {
+    paddingHorizontal: theme.spacing.lg,
+    paddingVertical: theme.spacing.sm,
+    borderRadius: theme.borderRadius.md,
+    backgroundColor: theme.colors.primary,
+  },
+  retryButtonText: {
+    color: theme.colors.white,
+    fontWeight: '600',
   },
   fab: {
     position: 'absolute',
