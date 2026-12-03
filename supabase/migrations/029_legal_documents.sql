@@ -24,6 +24,10 @@
 -- overwritten (ON CONFLICT DO NOTHING) and the slug check is replaced. The
 -- seeded text is only the initial version; after an admin edits a document in
 -- the app, the database copy is the source of truth.
+--
+-- Migration 070 later adds the 'copyright' and 'accessibility' documents and
+-- widens the slug check. Once 070 has run, re-run 070 rather than this file:
+-- this file resets the slug check to the three slugs below.
 
 -- ---------------------------------------------------------------------------
 -- 1. Tables

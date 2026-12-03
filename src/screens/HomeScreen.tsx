@@ -15,9 +15,11 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { useNavigation } from '@react-navigation/native';
+import { Link, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
+import { LEGAL_DOCUMENT_ROUTES } from '../navigation/linking';
+import { LEGAL_DOCUMENT_LABELS, LEGAL_DOCUMENT_SLUGS } from '../services/LegalDocumentService';
 import { mockFlightSchools } from '../data/mockData';
 import { theme } from '../styles/theme';
 import { FlightSchoolService } from '../services/FlightSchoolService';
@@ -383,6 +385,15 @@ const HomeScreen = () => {
         </TouchableOpacity>
       </View>
 
+      {/* Real links (an <a href> on web), so they can be opened in a new tab or shared. */}
+      <View style={styles.footerLinks}>
+        {LEGAL_DOCUMENT_SLUGS.map((slug) => (
+          <Link<RootStackParamList> key={slug} screen={LEGAL_DOCUMENT_ROUTES[slug]} style={styles.footerLink}>
+            {LEGAL_DOCUMENT_LABELS[slug]}
+          </Link>
+        ))}
+      </View>
+
       <Text style={styles.footerCopyright}>© {new Date().getFullYear()} {settings.app_name}. All rights reserved.</Text>
     </View>
   );
@@ -690,6 +701,20 @@ const styles = StyleSheet.create({
     color: 'white',
     fontSize: theme.fontSize.base,
     fontWeight: '600',
+  },
+  footerLinks: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    columnGap: theme.spacing.lg,
+    rowGap: theme.spacing.sm,
+    marginBottom: theme.spacing.md,
+    maxWidth: 600,
+  },
+  footerLink: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
+    textDecorationLine: 'underline',
   },
   footerCopyright: {
     fontSize: theme.fontSize.sm,

@@ -22,6 +22,7 @@ import { openLegalDocument } from '../../navigation/openLegalDocument';
 import {
   LEGAL_DOCUMENT_LABELS,
   LEGAL_DOCUMENT_LIMITS,
+  LEGAL_DOCUMENT_SEED_MIGRATIONS,
   LEGAL_DOCUMENT_SLUGS,
   LegalDocument,
   LegalDocumentChanges,
@@ -64,10 +65,10 @@ const confirmDiscard = (message: string, onConfirm: () => void) => {
 };
 
 /**
- * Admin → Legal Documents: edit the Terms of Service, Privacy Policy and
- * Community Guidelines. Saving publishes immediately; the public pages read
- * the same rows. Write access is enforced by RLS (is_admin()), not by this
- * screen.
+ * Admin → Legal Documents: edit the Terms of Service, Privacy Policy,
+ * Community Guidelines, Copyright Policy and Accessibility Statement. Saving
+ * publishes immediately; the public pages read the same rows. Write access is
+ * enforced by RLS (is_admin()), not by this screen.
  */
 const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenProps> = ({ onBack }) => {
   const navigation = useNavigation<NativeStackNavigationProp<RootStackParamList>>();
@@ -189,14 +190,16 @@ const LegalDocumentsManagementScreen: React.FC<LegalDocumentsManagementScreenPro
     }
 
     if (!savedDocument || !draft) {
-      // The row is created by migration 029; it is missing only if that
-      // migration has not been applied to this project yet.
+      // The row is created by a migration (029 or 070); it is missing only if
+      // that migration has not been applied to this project yet.
       return (
         <View style={styles.centered}>
           <Text style={styles.helperText}>
             {LEGAL_DOCUMENT_LABELS[selectedSlug]} has not been set up in the database yet.
           </Text>
-          <Text style={styles.helperText}>Apply supabase/migrations/029_legal_documents.sql, then retry.</Text>
+          <Text style={styles.helperText}>
+            Apply supabase/migrations/{LEGAL_DOCUMENT_SEED_MIGRATIONS[selectedSlug]}, then retry.
+          </Text>
           <TouchableOpacity style={styles.secondaryButton} onPress={loadDocuments}>
             <Text style={styles.secondaryButtonText}>Retry</Text>
           </TouchableOpacity>
