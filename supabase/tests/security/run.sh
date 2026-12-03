@@ -1,14 +1,16 @@
 #!/usr/bin/env bash
 # Local RLS / privilege tests for the security migrations (LIGH-569).
 #
-#   supabase/tests/security/run.sh              # snapshot + 030-032 (each applied twice), then the matrix
-#   supabase/tests/security/run.sh --baseline   # the matrix against the untouched production snapshot
+#   supabase/tests/security/run.sh              # snapshot + migrations 030 and later (each applied twice), then the checks
+#   supabase/tests/security/run.sh --baseline   # the checks against the untouched production snapshot
 #
 # Needs Docker. Uses a postgres:17 container (production runs 17) named
 # $SECTEST_CONTAINER (default airschool-sectest), starting it if needed, and a
 # fresh database per run: loads 00_supabase_stub.sql and the schema-only
-# production snapshot, applies the migrations and runs 10_rls_matrix.sql.
-# Exits non-zero if any check fails. Remove the container with
+# production snapshot, applies every migration numbered 030 or higher in order
+# and runs the numbered check files (10_rls_matrix.sql, 60_..., in order; later
+# files reuse the harness and fixtures of 10_rls_matrix.sql).
+# Exits non-zero if any check fails or a check file stops with an error. Remove the container with
 # `docker rm -f airschool-sectest` when done.
 set -euo pipefail
 
@@ -35,15 +37,25 @@ psql_in -d "$DB" < "$DIR/00_supabase_stub.sql"
 psql_in -d "$DB" < "$(ls "$DIR"/01_prod_baseline_*.sql | tail -1)"
 
 if [ "$MODE" != "--baseline" ]; then
+  MIGRATIONS=$(cd "$ROOT/supabase/migrations" && ls | grep -E '^0([3-9][0-9])_.*\.sql$' | sort)
   for pass in 1 2; do
-    for m in 030_security_rls_hardening 031_storage_policies 032_drop_legacy_auth_artifacts; do
-      psql_in -d "$DB" --single-transaction -c "SET client_min_messages = warning" -f - < "$ROOT/supabase/migrations/$m.sql"
+    for m in $MIGRATIONS; do
+      psql_in -d "$DB" --single-transaction -c "SET client_min_messages = warning" -f - < "$ROOT/supabase/migrations/$m"
     done
-    echo "migrations 030-032 applied (pass $pass)"
+    echo "migrations applied (pass $pass): $(echo $MIGRATIONS | tr '\n' ' ')"
   done
 fi
 
-OUT=$(psql_in -d "$DB" < "$DIR/10_rls_matrix.sql" | grep -E '^(PASS|FAIL) ' || true)
+OUT=""
+for t in "$DIR"/[1-9][0-9]_*.sql; do
+  if ! RES=$(psql_in -d "$DB" < "$t" 2>&1); then
+    echo "$RES" | grep -E '^(PASS|FAIL) ' || true
+    echo "ERROR: $(basename "$t") stopped:"; echo "$RES" | grep -vE '^(PASS|FAIL) ' | tail -5
+    exit 1
+  fi
+  OUT="$OUT$(printf '%s\n' "$RES" | grep -E '^(PASS|FAIL) ' || true)"$'\n'
+done
+OUT=$(printf '%s' "$OUT" | sed '/^$/d')
 echo "$OUT"
 PASSED=$(printf '%s\n' "$OUT" | grep -c '^PASS ' || true)
 FAILED=$(printf '%s\n' "$OUT" | grep -c '^FAIL ' || true)

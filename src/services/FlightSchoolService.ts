@@ -7,6 +7,14 @@ import { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
 import { FlightSchool, Program, Review } from '../types/flightSchool';
 
+/** A review could not be saved; `message` can be shown to the user. */
+export class ReviewSubmitError extends Error {
+  constructor(public code: 'email_not_verified' | 'failed', message: string) {
+    super(message);
+    this.name = 'ReviewSubmitError';
+  }
+}
+
 export class FlightSchoolService {
   private supabase: SupabaseClient;
 
@@ -169,6 +177,8 @@ export class FlightSchoolService {
             content,
             helpful_count: 0,
             is_verified: false,
+            // Published on submit; the INSERT policy (060) only accepts this.
+            status: 'approved',
           },
         ])
         .select('*')
@@ -176,7 +186,15 @@ export class FlightSchoolService {
 
       if (error) {
         console.error('Error adding review:', error.message);
-        throw new Error('Failed to add review');
+        // 42501: the reviews INSERT policy refused the row. For a signed-in
+        // member writing as themselves that means the e-mail is not verified.
+        if (error.code === '42501') {
+          throw new ReviewSubmitError(
+            'email_not_verified',
+            'Please verify your email address before writing a review.',
+          );
+        }
+        throw new ReviewSubmitError('failed', 'Failed to submit review. Please try again.');
       }
 
       return this.formatReviewsData([data])[0];

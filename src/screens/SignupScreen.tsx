@@ -35,6 +35,10 @@ const SignupScreen = () => {
   const [showConfirmPassword, setShowConfirmPassword] = useState(false);
   const [agreeToTerms, setAgreeToTerms] = useState(false);
   const [loading, setLoading] = useState(false);
+  // Set after sign-up when the address must be confirmed before signing in.
+  const [pendingConfirmationEmail, setPendingConfirmationEmail] = useState<string | null>(null);
+  const [resendState, setResendState] = useState<'idle' | 'sending' | 'sent'>('idle');
+  const [resendError, setResendError] = useState('');
   const [errors, setErrors] = useState({
     email: '',
     password: '',
@@ -118,13 +122,16 @@ const SignupScreen = () => {
     setLoading(true);
 
     try {
-      await actions.register({
+      const result = await actions.register({
         email: email.trim(),
         password,
         nickname: name.trim() || undefined, // Use name as nickname if provided
         role: 'user', // New users are regular users by default
       });
-      // Navigation will be handled in useEffect above
+      if (result.needsEmailConfirmation) {
+        setPendingConfirmationEmail(email.trim());
+      }
+      // Otherwise navigation is handled in the useEffect above
     } catch (error) {
       console.error('Signup error:', error);
       const errorMessage = error instanceof Error ? error.message : 'Signup failed';
@@ -133,6 +140,59 @@ const SignupScreen = () => {
       setLoading(false);
     }
   };
+
+  const handleResendConfirmation = async () => {
+    if (!pendingConfirmationEmail) return;
+    setResendState('sending');
+    setResendError('');
+    try {
+      await actions.resendVerificationEmail(pendingConfirmationEmail, '/');
+      setResendState('sent');
+    } catch (error) {
+      setResendState('idle');
+      setResendError(error instanceof Error ? error.message : 'We could not send the verification email. Please try again later.');
+    }
+  };
+
+  if (pendingConfirmationEmail) {
+    return (
+      <View style={[styles.container, styles.confirmContainer]} testID="signup-check-email">
+        <View style={styles.confirmCard}>
+          <Ionicons name="mail-unread-outline" size={56} color={theme.colors.primary} />
+          <Text style={styles.confirmTitle} accessibilityRole="header">Check your email</Text>
+          <Text style={styles.confirmText}>
+            We sent a verification link to <Text style={styles.confirmEmail}>{pendingConfirmationEmail}</Text>. Open
+            the link to verify your email address and finish creating your account. A verified email address is
+            required to sign in and to write reviews.
+          </Text>
+          {resendState === 'sent' ? (
+            <Text style={styles.confirmNote} accessibilityLiveRegion="polite">We sent a new link. Check your inbox and spam folder.</Text>
+          ) : null}
+          {resendError ? (
+            <Text style={styles.fieldErrorText} accessibilityRole="alert">{resendError}</Text>
+          ) : null}
+          <TouchableOpacity
+            style={[styles.signupButton, styles.confirmButton]}
+            onPress={() => navigation.navigate('Login')}
+            accessibilityRole="button"
+          >
+            <Text style={styles.signupButtonText}>Go to Login</Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={styles.confirmLink}
+            onPress={handleResendConfirmation}
+            disabled={resendState !== 'idle'}
+            accessibilityRole="button"
+            testID="signup-resend-button"
+          >
+            <Text style={styles.confirmLinkText}>
+              {resendState === 'sending' ? 'Sending…' : resendState === 'sent' ? 'Email sent' : 'Resend verification email'}
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+    );
+  }
 
   return (
     <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -283,6 +343,52 @@ const SignupScreen = () => {
 };
 
 const styles = StyleSheet.create({
+  confirmContainer: {
+    justifyContent: 'center',
+    alignItems: 'center',
+    padding: theme.spacing.lg,
+  },
+  confirmCard: {
+    width: '100%',
+    maxWidth: 440,
+    alignItems: 'center',
+  },
+  confirmTitle: {
+    fontSize: theme.fontSize.xxl,
+    fontWeight: 'bold',
+    color: theme.colors.text,
+    marginTop: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  confirmText: {
+    fontSize: theme.fontSize.base,
+    color: theme.colors.textSecondary,
+    textAlign: 'center',
+    lineHeight: 22,
+    marginBottom: theme.spacing.lg,
+  },
+  confirmEmail: {
+    color: theme.colors.text,
+    fontWeight: '600',
+  },
+  confirmNote: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.success,
+    marginBottom: theme.spacing.md,
+    textAlign: 'center',
+  },
+  confirmButton: {
+    alignSelf: 'stretch',
+  },
+  confirmLink: {
+    marginTop: theme.spacing.md,
+    paddingVertical: theme.spacing.sm,
+  },
+  confirmLinkText: {
+    fontSize: theme.fontSize.base,
+    color: theme.colors.primary,
+    fontWeight: '600',
+  },
   container: {
     flex: 1,
     backgroundColor: theme.colors.surface,

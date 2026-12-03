@@ -4,9 +4,53 @@
  */
 
 import React, { createContext, useContext, useReducer, useEffect, ReactNode } from 'react';
-import { AuthState, AuthActions, UserLoginData, UserCreateData, User, UserSession } from '../types/auth';
+import { AuthState, AuthActions, UserLoginData, UserCreateData, User, UserSession, RegisterResult } from '../types/auth';
+import { Platform } from 'react-native';
 import { AuthService } from '../services/AuthService';
 import { SessionManager } from '../utils/session';
+
+/**
+ * Web only: Supabase Auth sends the user back from the e-mail confirmation link
+ * with the result in the URL fragment (implicit flow), e.g.
+ * `#access_token=...&refresh_token=...&type=signup` or `#error_code=otp_expired&...`.
+ * The client runs with detectSessionInUrl off, so read it here: sign the user
+ * in with the returned session, remove the tokens from the address bar and
+ * say what happened. Other link types (password recovery) are left to App.tsx.
+ */
+async function consumeEmailConfirmationRedirect(authService: AuthService): Promise<void> {
+  if (Platform.OS !== 'web' || typeof window === 'undefined' || !window.location?.hash) return;
+
+  const params = new URLSearchParams(window.location.hash.substring(1));
+  const type = params.get('type');
+  const errorCode = params.get('error_code') || params.get('error');
+  const isConfirmation = type === 'signup' || type === 'email_change';
+  // Failed links come back without a type (any e-mail link, including password reset).
+  const isFailedLink = Boolean(errorCode) && !type;
+  if (!isConfirmation && !isFailedLink) return;
+
+  const clearHash = () =>
+    window.history.replaceState(null, '', window.location.pathname + window.location.search);
+
+  if (errorCode) {
+    clearHash();
+    window.alert('This email link is invalid or has expired. Please request a new one.');
+    return;
+  }
+
+  const accessToken = params.get('access_token');
+  const refreshToken = params.get('refresh_token');
+  clearHash();
+  if (accessToken && refreshToken) {
+    const { error } = await authService.supabase.auth.setSession({
+      access_token: accessToken,
+      refresh_token: refreshToken,
+    });
+    if (error) {
+      console.warn('Could not restore the session from the confirmation link:', error.message);
+    }
+  }
+  window.alert('Your email address is verified. You can now write reviews.');
+}
 
 // Initial auth state
 const initialAuthState: AuthState = {
@@ -23,6 +67,7 @@ type AuthAction =
   | { type: 'SET_USER'; payload: { user: User; session: UserSession } }
   | { type: 'SET_ERROR'; payload: string }
   | { type: 'CLEAR_ERROR' }
+  | { type: 'SET_EMAIL_VERIFIED'; payload: boolean }
   | { type: 'LOGOUT' };
 
 // Auth reducer
@@ -53,6 +98,12 @@ function authReducer(state: AuthState, action: AuthAction): AuthState {
         ...state,
         error: null,
       };
+    case 'SET_EMAIL_VERIFIED':
+      return {
+        ...state,
+        user: state.user ? { ...state.user, emailVerified: action.payload } : state.user,
+        session: state.session ? { ...state.session, emailVerified: action.payload } : state.session,
+      };
     case 'LOGOUT':
       return {
         ...initialAuthState,
@@ -76,9 +127,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
   const [state, dispatch] = useReducer(authReducer, initialAuthState);
   const authService = new AuthService();
 
-  // Check for existing session on app start
+  // Check for existing session on app start (after taking over a session
+  // handed back by an e-mail confirmation link, if any)
   useEffect(() => {
-    checkSession();
+    consumeEmailConfirmationRedirect(authService)
+      .catch(error => console.warn('Email confirmation redirect failed:', error))
+      .finally(() => checkSession());
   }, []);
 
   // Auth actions implementation
@@ -99,6 +153,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
         email: session.email,
         role: session.role,
         nickname: session.nickname, // Include nickname from session
+        emailVerified: session.emailVerified,
         created_at: new Date().toISOString(),
         last_login: new Date().toISOString(),
         is_active: true,
@@ -133,7 +188,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
     }
   };
 
-  const register = async (userData: UserCreateData): Promise<void> => {
+  const register = async (userData: UserCreateData): Promise<RegisterResult> => {
     dispatch({ type: 'SET_LOADING', payload: true });
     dispatch({ type: 'CLEAR_ERROR' });
 
@@ -166,6 +221,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           email: result.user!.email || userData.email,
           role: userRole as 'user' | 'admin',
           nickname, // Include nickname if available
+          emailVerified: Boolean(result.user!.email_confirmed_at),
           created_at: result.user!.created_at || new Date().toISOString(),
           last_login: null,
           is_active: true,
@@ -176,6 +232,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           email: result.user!.email || userData.email,
           role: userRole as 'user' | 'admin',
           nickname, // Include nickname in session
+          emailVerified: Boolean(result.user!.email_confirmed_at),
           loginTimestamp: Date.now(),
           token: result.session.access_token,
           supabaseSession: result.session
@@ -187,14 +244,12 @@ export function AuthProvider({ children }: AuthProviderProps) {
           type: 'SET_USER',
           payload: { user, session }
         });
-      } else {
-        // Registration successful but email confirmation required
-        dispatch({ type: 'SET_LOADING', payload: false });
-        dispatch({
-          type: 'SET_ERROR',
-          payload: 'Registration successful! Please check your email to confirm your account before signing in.'
-        });
+        return { needsEmailConfirmation: false };
       }
+      // Account created, but Supabase Auth wants the address confirmed before
+      // the first sign-in; the sign-up screen tells the user to check their mail.
+      dispatch({ type: 'SET_LOADING', payload: false });
+      return { needsEmailConfirmation: true };
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : 'Registration failed';
       dispatch({ type: 'SET_ERROR', payload: errorMessage });
@@ -236,6 +291,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           email: supabaseSession.user.email || '',
           role: userRole as 'user' | 'admin',
           nickname, // Include nickname from profiles
+          emailVerified: Boolean(supabaseSession.user.email_confirmed_at),
           created_at: supabaseSession.user.created_at || new Date().toISOString(),
           last_login: supabaseSession.user.last_sign_in_at || null,
           is_active: true,
@@ -246,6 +302,7 @@ export function AuthProvider({ children }: AuthProviderProps) {
           email: supabaseSession.user.email || '',
           role: userRole as 'user' | 'admin',
           nickname, // Include nickname in session
+          emailVerified: Boolean(supabaseSession.user.email_confirmed_at),
           loginTimestamp: Date.now(),
           token: supabaseSession.access_token,
           supabaseSession
@@ -280,12 +337,38 @@ export function AuthProvider({ children }: AuthProviderProps) {
     dispatch({ type: 'CLEAR_ERROR' });
   };
 
+  const refreshEmailVerification = async (): Promise<boolean> => {
+    try {
+      const verified = await authService.isEmailVerified();
+      dispatch({ type: 'SET_EMAIL_VERIFIED', payload: verified });
+      return verified;
+    } catch (error) {
+      console.warn('Could not refresh email verification:', error);
+      return state.user?.emailVerified ?? false;
+    }
+  };
+
+  const resendVerificationEmail = async (email: string, redirectPath?: string): Promise<void> => {
+    await authService.resendVerificationEmail(email, redirectPath);
+  };
+
+  const deleteAccount = async (): Promise<void> => {
+    if (!state.session) {
+      throw new Error('No active session found');
+    }
+    await authService.deleteAccount(state.session);
+    dispatch({ type: 'LOGOUT' });
+  };
+
   const actions: AuthActions = {
     login,
     logout,
     register,
     checkSession,
     clearError,
+    refreshEmailVerification,
+    resendVerificationEmail,
+    deleteAccount,
   };
 
   return (

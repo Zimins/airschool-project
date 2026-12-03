@@ -17,6 +17,34 @@ import {
 } from '../types/auth';
 import { UserModel, UserValidationError } from '../models/User';
 import { SessionManager } from '../utils/session';
+import * as Linking from 'expo-linking';
+
+/** Where members can ask for help, e.g. to have an account deleted for them. */
+export const SUPPORT_EMAIL = 'support@preflightnet.com';
+
+/**
+ * Sign-in was refused because the e-mail address is not confirmed yet. Happens
+ * when Supabase Auth has "Confirm email" on: e-mail/password accounts cannot
+ * sign in before the address is confirmed.
+ */
+export class EmailNotConfirmedError extends Error {
+  constructor(public email: string) {
+    super('Please verify your email address before signing in. Check your inbox for the link we sent you.');
+    this.name = 'EmailNotConfirmedError';
+  }
+}
+
+/**
+ * URL that Supabase Auth sends the user back to from a confirmation e-mail.
+ * It must match Auth -> URL Configuration -> Redirect URLs (see CLAUDE.md),
+ * otherwise Supabase falls back to the project's Site URL.
+ */
+export function getEmailRedirectUrl(path: string = '/'): string {
+  if (Platform.OS === 'web' && typeof window !== 'undefined' && window.location) {
+    return `${window.location.origin}${path.startsWith('/') ? path : `/${path}`}`;
+  }
+  return Linking.createURL(path);
+}
 
 export class AuthService {
   public supabase: SupabaseClient;
@@ -44,6 +72,10 @@ export class AuthService {
         email: normalizedEmail,
         password: credentials.password,
       });
+
+      if (error && (error.code === 'email_not_confirmed' || /email not confirmed/i.test(error.message))) {
+        throw new EmailNotConfirmedError(normalizedEmail);
+      }
 
       if (error || !data.user || !data.session) {
         console.error('Supabase Auth error:', error?.message);
@@ -76,6 +108,7 @@ export class AuthService {
         email: data.user.email || normalizedEmail,
         role: userRole as 'user' | 'admin',
         nickname, // Add nickname to session
+        emailVerified: Boolean(data.user.email_confirmed_at),
         loginTimestamp: Date.now(),
         token: data.session.access_token,
         supabaseSession: data.session // Store the full Supabase session
@@ -86,7 +119,7 @@ export class AuthService {
 
       return session;
     } catch (error) {
-      if (error instanceof UserValidationError) {
+      if (error instanceof UserValidationError || error instanceof EmailNotConfirmedError) {
         throw error;
       }
       console.error('Login error:', error);
@@ -109,6 +142,14 @@ export class AuthService {
       const { data, error } = await this.supabase.auth.signUp({
         email: normalizedEmail,
         password: userData.password,
+        options: {
+          // The confirmation link brings the user back to the app.
+          emailRedirectTo: getEmailRedirectUrl('/'),
+          // handle_new_user() (migration 062) creates the profile from this,
+          // because the upsert below needs a session, which there is none of
+          // while the address is unconfirmed.
+          data: userData.nickname ? { nickname: userData.nickname } : undefined,
+        },
       });
 
       if (error) {
@@ -410,43 +451,72 @@ export class AuthService {
   }
 
   /**
-   * Delete user account
-   * Removes the user from Supabase Auth and clears session
+   * Delete the signed-in user's account.
+   *
+   * public.delete_user() (migration 061) removes the account, profile,
+   * reviews, posts, comments and admin membership in one transaction, so the
+   * address can no longer sign in. Then the stored Supabase session is
+   * dropped; otherwise a reload would restore the deleted user from local
+   * storage until the access token expires.
+   *
+   * Members cannot upload files today. If a bucket is opened to member uploads,
+   * remove the user's files here with the Storage API before calling the RPC.
    */
   async deleteAccount(session: UserSession): Promise<void> {
     if (!session || !session.userId) {
       throw new Error('No active session found');
     }
 
+    const { error: deleteError } = await this.supabase.rpc('delete_user');
+
+    if (deleteError) {
+      console.error('Failed to delete account:', deleteError.message);
+      throw new Error(
+        `We couldn't delete your account. Please try again. If it keeps failing, email ${SUPPORT_EMAIL} from the address on your account and we will delete it for you.`,
+      );
+    }
+
+    // The user row is gone, so the server may reject the sign-out call; the
+    // local session is removed either way.
     try {
-      console.log('🗑️ Deleting account for user:', session.userId);
+      await this.supabase.auth.signOut({ scope: 'local' });
+    } catch (signOutError) {
+      console.warn('Sign-out after account deletion failed:', signOutError);
+    }
+    await SessionManager.clearSession();
+  }
 
-      // Delete the currently authenticated user from Supabase Auth
-      // This works because the user is deleting their own account
-      const { error: deleteError } = await this.supabase.rpc('delete_user');
+  /**
+   * Whether the signed-in user's e-mail address is confirmed, read fresh from
+   * Supabase Auth (the cached session may predate the confirmation, e.g. when
+   * the link was opened on another device). Throws if there is no valid user.
+   */
+  async isEmailVerified(): Promise<boolean> {
+    const { data, error } = await this.supabase.auth.getUser();
+    if (error || !data.user) {
+      throw new Error(error?.message || 'Not signed in');
+    }
+    return Boolean(data.user.email_confirmed_at);
+  }
 
-      if (deleteError) {
-        console.error('Failed to delete account:', deleteError);
-        throw new Error('Failed to delete account. Please try again.');
+  /**
+   * Send the sign-up confirmation e-mail again. `redirectPath` is where the
+   * link brings the user back to (defaults to the home page).
+   */
+  async resendVerificationEmail(email: string, redirectPath: string = '/'): Promise<void> {
+    const normalizedEmail = UserModel.normalizeEmail(email);
+    const { error } = await this.supabase.auth.resend({
+      type: 'signup',
+      email: normalizedEmail,
+      options: { emailRedirectTo: getEmailRedirectUrl(redirectPath) },
+    });
+
+    if (error) {
+      console.warn('Resend verification email failed:', error.message);
+      if (error.status === 429 || /rate limit|security purposes/i.test(error.message)) {
+        throw new Error('Too many emails were requested. Please wait a few minutes and try again.');
       }
-
-      console.log('✅ Account deleted from database');
-
-      // Clear local session only (no need to call signOut since user is already deleted)
-      await SessionManager.clearSession();
-
-      console.log('✅ Account deletion completed');
-    } catch (error) {
-      console.error('Delete account error:', error);
-
-      // If deletion fails, try to clean up session anyway
-      try {
-        await SessionManager.clearSession();
-      } catch (clearError) {
-        console.error('Session clear error:', clearError);
-      }
-
-      throw error instanceof Error ? error : new Error('Failed to delete account. Please try again or contact support.');
+      throw new Error('We could not send the verification email. Please try again later.');
     }
   }
 
