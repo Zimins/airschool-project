@@ -11,7 +11,7 @@ import StudyBoardScreen from '../screens/StudyBoardScreen';
 import LegalDocumentScreen from '../screens/LegalDocumentScreen';
 
 /** Sidebar sections of the admin dashboard. */
-export type AdminMenu = 'dashboard' | 'schools' | 'materials' | 'posts' | 'users' | 'legal';
+export type AdminMenu = 'dashboard' | 'schools' | 'materials' | 'posts' | 'reports' | 'users' | 'legal';
 
 export type RootStackParamList = {
   Home: undefined;

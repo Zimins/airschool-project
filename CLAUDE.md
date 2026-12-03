@@ -135,7 +135,7 @@ ON CONFLICT (id) DO NOTHING;
 
 **Revoke admin**: `DELETE FROM public.admin_users WHERE email = 'person@example.com';`
 
-**Write access summary**: `study_materials`, `flight_schools`, `programs` and `app_settings` are admin-only; `community_posts` / `community_comments` can be created by any signed-in user (own `author_id`) and edited or deleted by the owner or an admin; `profiles` rows are editable only by their owner. Content tables are publicly readable (reviews: approved only); `admin_users`, `admin_activity_logs` and `legal_document_versions` are not readable by anon. See **Security model** below.
+**Write access summary**: `study_materials`, `flight_schools`, `programs` and `app_settings` are admin-only; `community_posts` / `community_comments` can be created by any signed-in user (own `author_id`) and edited or deleted by the owner or an admin; `profiles` rows are editable only by their owner. Content tables are publicly readable (reviews: approved only); `admin_users`, `admin_activity_logs` and `legal_document_versions` are not readable by anon. See **Security model** below. `reports` is not public either (see **Content Reports** below).
 
 **Test accounts**: there are no seeded credentials. For QA, sign up a throwaway account in the app; to test admin flows, add that account to `admin_users` with the SQL above and remove it afterwards.
 
@@ -173,3 +173,12 @@ The five documents live in `public.legal_documents` (fixed slugs: `terms`, `priv
 - The text in migrations 029 and 070 is only the initial seed (`ON CONFLICT DO NOTHING`); after an admin edit the database is the source of truth. Both are idempotent. 029 is also safe on a project where the earlier terms/privacy-only draft of it was applied, but it resets the slug check to its three slugs: once 070 has run, re-run 070, not 029.
 - Content is Markdown rendered by react-native-markdown-display (HTML is shown as text, unsafe link schemes are rejected). If a `public.sanitize_content` function exists in the project, the trigger also applies it and the editor tells the admin when the saved text was adjusted.
 - Keep the public URLs stable — they may be published elsewhere (store listings, emails). `tests/contracts/linking.test.ts` and `tests/contracts/legal-documents.test.ts` guard the paths, slugs, RLS shape and limits.
+
+## Content Reports (Report button + Admin → Reports)
+
+Members report a review (`ReviewCard`) or a community post (`ContentDetailModal` with `reportTarget`) from a low-key "…" menu (`src/components/ReportContentMenu.tsx`); guests get the login prompt. Admins handle reports in **Admin → Reports** (`src/screens/admin/ReportsManagementScreen.tsx`), grouped per item, and either **Delete** the content or **Dismiss** the reports. Data access: `src/services/ReportService.ts`; schema: migration 040.
+
+- `public.reports`: one row per (reporter, target), enforced by a unique constraint. Reporters read only their own rows, admins (`is_admin()`) read all; there is no UPDATE/DELETE policy and members may only insert `target_type, target_id, reason, details` (column grant). The `prepare_report()` trigger fills `reporter_id`, `status`, the target's author and a text snapshot, and refuses hidden (non-approved) reviews, missing targets and the reporter's own content.
+- Reports are closed only by `resolve_content_reports(target_type, target_id, 'remove' | 'dismiss', note)`, which closes every open report on the item and records who, when, the note and the outcome. `remove` deletes the row and returns the storage files the text linked to (`/storage/v1/object/{public,sign,authenticated}/<bucket>/<path>`) **and that the content's author owns**; the app deletes those with the Storage API, because files cannot be deleted with SQL. Whether that delete succeeds depends on the storage policies: Storage silently skips files the admin may not delete, so the app compares the result and warns the admin about any file left behind.
+- Targets are `review` and `community_post`. Study Materials are admin-authored and not reportable. Adding a target type means extending the CHECK, `prepare_report()`, `resolve_content_reports()` and `REPORT_TARGET_TYPES`; `tests/contracts/reports.test.ts` keeps the lists in sync.
+

@@ -21,6 +21,8 @@ import StudyMaterialsManagementScreen from './admin/StudyMaterialsManagementScre
 import UsersManagementScreen from './admin/UsersManagementScreen';
 import CommunityPostsManagementScreen from './admin/CommunityPostsManagementScreen';
 import LegalDocumentsManagementScreen from './admin/LegalDocumentsManagementScreen';
+import ReportsManagementScreen from './admin/ReportsManagementScreen';
+import { reportService } from '../services/ReportService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Admin'>;
 type AdminRouteProp = RouteProp<RootStackParamList, 'Admin'>;
@@ -38,7 +40,9 @@ const AdminDashboardScreen = () => {
     totalMaterials: 0,
     totalUsers: 0,
     totalPosts: 0,
+    openReports: 0,
   });
+  const isAdmin = state.isAuthenticated && state.session?.role === 'admin';
 
   // Initialize Supabase client
 
@@ -75,11 +79,14 @@ const AdminDashboardScreen = () => {
           .from('community_posts')
           .select('*', { count: 'exact', head: true });
 
+        const openReports = await reportService.countOpenReports();
+
         setStats({
           totalSchools: schoolsCount || 0,
           totalMaterials: materialsCount || 0,
           totalUsers: usersCount || 0,
           totalPosts: postsCount || 0,
+          openReports,
         });
       } catch (error) {
         console.error('Error fetching stats:', error);
@@ -89,6 +96,7 @@ const AdminDashboardScreen = () => {
           totalMaterials: 5,
           totalUsers: 0,
           totalPosts: 0,
+          openReports: 0,
         });
       } finally {
         setLoading(false);
@@ -112,6 +120,7 @@ const AdminDashboardScreen = () => {
     { id: 'schools', label: 'Flight Schools', icon: 'airplane-outline' },
     { id: 'materials', label: 'Study Materials', icon: 'book-outline' },
     { id: 'posts', label: 'Community Posts', icon: 'chatbubbles-outline' },
+    { id: 'reports', label: 'Reports', icon: 'flag-outline' },
     { id: 'users', label: 'Users', icon: 'people-outline' },
     { id: 'legal', label: 'Legal Documents', icon: 'document-lock-outline' },
   ];
@@ -121,6 +130,7 @@ const AdminDashboardScreen = () => {
     { label: 'Study Materials', value: stats.totalMaterials.toString(), icon: 'document-text-outline', color: '#2196F3' },
     { label: 'Community Posts', value: stats.totalPosts.toString(), icon: 'chatbubbles-outline', color: '#9C27B0' },
     { label: 'Total Users', value: stats.totalUsers.toString(), icon: 'people-outline', color: '#FF9800' },
+    { label: 'Open Reports', value: stats.openReports.toString(), icon: 'flag-outline', color: '#EF4444' },
   ];
 
   const handleMenuPress = (menuId: string) => {
@@ -135,6 +145,8 @@ const AdminDashboardScreen = () => {
         return <StudyMaterialsManagementScreen onBack={() => setSelectedMenu('dashboard')} />;
       case 'posts':
         return <CommunityPostsManagementScreen onBack={() => setSelectedMenu('dashboard')} />;
+      case 'reports':
+        return <ReportsManagementScreen onBack={() => setSelectedMenu('dashboard')} />;
       case 'users':
         return <UsersManagementScreen onBack={() => setSelectedMenu('dashboard')} />;
       case 'legal':
@@ -169,6 +181,12 @@ const AdminDashboardScreen = () => {
         );
     }
   };
+
+  // Render nothing for non-admins while the effect above redirects them, so
+  // no management screen (or its data request) ever mounts for them.
+  if (!isAdmin) {
+    return null;
+  }
 
   return (
     <View style={styles.container}>

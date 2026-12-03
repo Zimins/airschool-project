@@ -271,6 +271,7 @@ const CommunityBoardScreen = () => {
           author={selectedPost.author_name}
           date={new Date(selectedPost.created_at).toLocaleDateString()}
           content={selectedPost.content}
+          reportTarget={{ type: 'community_post', id: selectedPost.id }}
         />
       )}
     </View>

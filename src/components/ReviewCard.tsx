@@ -3,6 +3,7 @@ import { View, Text, StyleSheet, Image, TouchableOpacity, Platform } from 'react
 import { Ionicons } from '@expo/vector-icons';
 import { Review } from '../data/mockData';
 import { theme } from '../styles/theme';
+import ReportContentMenu from './ReportContentMenu';
 
 interface ReviewCardProps {
   review: Review;
@@ -71,6 +72,7 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
             <Text style={styles.date}>{formatDate(review.date)}</Text>
           </View>
         </View>
+        <ReportContentMenu target={{ type: 'review', id: review.id }} targetNoun="review" />
       </View>
 
       <Text style={styles.title}>{review.title}</Text>
@@ -125,6 +127,7 @@ const styles = StyleSheet.create({
   },
   header: {
     flexDirection: 'row',
+    alignItems: 'flex-start',
     marginBottom: theme.spacing.md,
   },
   avatar: {
