@@ -9,6 +9,10 @@ import { AppSettingsProvider } from './src/context/AppSettingsContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { RootStackParamList } from './src/navigation/AppNavigator';
 import { linkingScreens } from './src/navigation/linking';
+import { formatDocumentTitle, installWebAccessibility } from './src/utils/webAccessibility';
+
+// Focus ring, <html lang>, decorative icons (WCAG 2.1 AA). Must run before the first render.
+installWebAccessibility();
 
 // Context to track if user came from password reset email
 type PasswordResetContextType = {
@@ -83,7 +87,7 @@ function AppContent() {
 
   return (
     <PasswordResetContext.Provider value={{ isFromPasswordReset, setIsFromPasswordReset }}>
-      <NavigationContainer linking={linking}>
+      <NavigationContainer linking={linking} documentTitle={{ formatter: formatDocumentTitle }}>
         <AppNavigator />
       </NavigationContainer>
     </PasswordResetContext.Provider>
