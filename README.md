@@ -68,17 +68,7 @@ EXPO_PUBLIC_SUPABASE_ANON_KEY=your_supabase_anon_key
 
 ### Test Accounts
 
-For development and testing, the following accounts are available:
-
-**Regular User:**
-- Email: `test@airschool.com`
-- Password: `testpassword123`
-
-**Administrator:**
-- Email: `test@gmail.com`
-- Password: `123!@#`
-- 
-**Note**: Make sure to disable email confirmations in your Supabase Auth settings for development, or manually confirm these users in the Supabase dashboard.
+There are no shared test accounts. Sign up a throwaway account in the app; to test admin screens, add that account to `public.admin_users` (see `CLAUDE.md` → Admin Access) and remove it afterwards. Never put account passwords in this repository.
 
 ## Deployment
 

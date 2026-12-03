@@ -4,8 +4,20 @@
  */
 
 import AsyncStorage from '@react-native-async-storage/async-storage';
+import CryptoJS from 'crypto-js';
 import { UserSession, AuthError, AuthErrorType } from '../types/auth';
-import { CryptoUtils } from './crypto';
+
+/**
+ * Checksum stored with the cached session so a corrupted or hand-edited cache
+ * entry is discarded. It is NOT a security control: the key is in the bundle.
+ * Authentication is Supabase Auth's session; passwords are never hashed or
+ * stored by the app (they go straight to Supabase Auth).
+ */
+const SESSION_CHECKSUM_KEY = 'airschool_salt_2025';
+
+function sessionChecksum(userId: string, email: string, timestamp: number): string {
+  return CryptoJS.SHA256(`${userId}:${email}:${timestamp}:${SESSION_CHECKSUM_KEY}`).toString(CryptoJS.enc.Hex);
+}
 
 export class SessionError extends Error {
   public type: AuthErrorType = AuthErrorType.SESSION_EXPIRED;
@@ -104,11 +116,7 @@ export class SessionManager {
       const refreshedSession: UserSession = {
         ...session,
         loginTimestamp: Date.now(),
-        token: CryptoUtils.generateSessionToken(
-          session.userId,
-          session.email,
-          Date.now()
-        )
+        token: sessionChecksum(session.userId, session.email, Date.now())
       };
 
       await this.saveSession(refreshedSession);
@@ -127,7 +135,7 @@ export class SessionManager {
    */
   static createSession(userId: string, email: string, role: 'user' | 'admin'): UserSession {
     const timestamp = Date.now();
-    const token = CryptoUtils.generateSessionToken(userId, email, timestamp);
+    const token = sessionChecksum(userId, email, timestamp);
 
     return {
       userId,
@@ -155,12 +163,11 @@ export class SessionManager {
    * @returns True if token is valid
    */
   static verifySessionToken(session: UserSession): boolean {
-    return CryptoUtils.verifySessionToken(
-      session.token,
-      session.userId,
-      session.email,
-      session.loginTimestamp
-    );
+    try {
+      return session.token === sessionChecksum(session.userId, session.email, session.loginTimestamp);
+    } catch {
+      return false;
+    }
   }
 
   /**
