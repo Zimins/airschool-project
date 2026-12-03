@@ -160,6 +160,15 @@ test('profile menu opens with Enter and closes with Escape', async ({ page }) =>
   await page.keyboard.press('Escape');
   await expect(menu).toBeHidden();
   await expect(profile).toBeFocused();
+
+  // Menu items work from the keyboard too.
+  await page.keyboard.press('Enter');
+  await tabTo(page, menu.getByRole('button', { name: 'Profile Settings' }), 10);
+  await page.keyboard.press('Enter');
+  const settings = page.getByRole('dialog', { name: /profile settings/i });
+  await expect(settings).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
 });
 
 test('footer legal pages are real links reachable with Tab', async ({ page }) => {
