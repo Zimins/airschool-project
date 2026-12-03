@@ -2,6 +2,7 @@ import React from 'react';
 import { Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 interface LoginRequiredModalProps {
   visible: boolean;
@@ -16,18 +17,25 @@ interface LoginRequiredModalProps {
  * action that needs an account (writing a post, requesting school info, ...).
  */
 const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ visible, action, onClose, onLogin }) => (
-  <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+  <Modal
+    visible={visible}
+    transparent
+    animationType="fade"
+    onRequestClose={onClose}
+    {...dialogProps({ labelledBy: 'login-required-title' })}
+  >
     <View style={styles.overlay}>
       <View style={styles.container} accessibilityViewIsModal>
         <Ionicons name="lock-closed-outline" size={48} color={theme.colors.primary} />
-        <Text style={styles.title}>Login Required</Text>
+        <Heading level={2} nativeID="login-required-title" style={styles.title}>
+          Login Required
+        </Heading>
         <Text style={styles.message}>You need to be logged in to {action}.</Text>
         <View style={styles.buttons}>
           <TouchableOpacity
             style={[styles.button, styles.cancelButton]}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Cancel"
           >
             <Text style={styles.cancelText}>Cancel</Text>
           </TouchableOpacity>
@@ -35,7 +43,6 @@ const LoginRequiredModal: React.FC<LoginRequiredModalProps> = ({ visible, action
             style={[styles.button, styles.loginButton]}
             onPress={onLogin}
             accessibilityRole="button"
-            accessibilityLabel="Go to login"
           >
             <Text style={styles.loginText}>Login</Text>
           </TouchableOpacity>

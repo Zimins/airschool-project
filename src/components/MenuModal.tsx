@@ -5,13 +5,14 @@ import {
   StyleSheet,
   Modal,
   TouchableOpacity,
-  TouchableWithoutFeedback,
+  Pressable,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList>;
 
@@ -50,41 +51,41 @@ const MenuModal: React.FC<MenuModalProps> = ({ visible, onClose }) => {
       transparent={true}
       animationType="fade"
       onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'menu-modal-title' })}
     >
-      <TouchableWithoutFeedback onPress={onClose}>
-        <View style={styles.backdrop}>
-          <TouchableWithoutFeedback>
-            <View style={styles.menuContainer}>
-              <View style={styles.menuHeader}>
-                <Text style={styles.menuTitle}>Menu</Text>
-                <TouchableOpacity onPress={onClose}>
-                  <Ionicons name="close" size={24} color={theme.colors.text} />
-                </TouchableOpacity>
-              </View>
-              
-              {menuItems.map((item) => (
-                <TouchableOpacity
-                  key={item.id}
-                  style={styles.menuItem}
-                  onPress={item.onPress}
-                >
-                  <Ionicons
-                    name={item.icon as any}
-                    size={24}
-                    color={theme.colors.primary}
-                  />
-                  <Text style={styles.menuItemText}>{item.label}</Text>
-                  <Ionicons
-                    name="chevron-forward"
-                    size={20}
-                    color={theme.colors.textSecondary}
-                  />
-                </TouchableOpacity>
-              ))}
-            </View>
-          </TouchableWithoutFeedback>
+      <View style={styles.backdrop}>
+        {/* Click-outside area; keyboard users close the menu with Escape or Close. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} focusable={false} aria-hidden />
+        <View style={styles.menuContainer}>
+          <View style={styles.menuHeader}>
+            <Heading level={2} nativeID="menu-modal-title" style={styles.menuTitle}>Menu</Heading>
+            <TouchableOpacity onPress={onClose} accessibilityRole="button" accessibilityLabel="Close menu">
+              <Ionicons name="close" size={24} color={theme.colors.text} />
+            </TouchableOpacity>
+          </View>
+
+          {menuItems.map((item) => (
+            <TouchableOpacity
+              key={item.id}
+              style={styles.menuItem}
+              onPress={item.onPress}
+              accessibilityRole="button"
+            >
+              <Ionicons
+                name={item.icon as any}
+                size={24}
+                color={theme.colors.primary}
+              />
+              <Text style={styles.menuItemText}>{item.label}</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={20}
+                color={theme.colors.textSecondary}
+              />
+            </TouchableOpacity>
+          ))}
         </View>
-      </TouchableWithoutFeedback>
+      </View>
     </Modal>
   );
 };

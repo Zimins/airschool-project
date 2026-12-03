@@ -4,6 +4,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { Review } from '../data/mockData';
 import { theme } from '../styles/theme';
 import ReportContentMenu from './ReportContentMenu';
+import { Heading, pressedProps } from './a11y';
 
 interface ReviewCardProps {
   review: Review;
@@ -68,14 +69,16 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
             )}
           </View>
           <View style={styles.ratingRow}>
-            <Text style={styles.stars}>{renderStars(review.rating)}</Text>
+            <View role="img" accessibilityLabel={`Rated ${review.rating} out of 5`}>
+              <Text style={styles.stars} aria-hidden>{renderStars(review.rating)}</Text>
+            </View>
             <Text style={styles.date}>{formatDate(review.date)}</Text>
           </View>
         </View>
         <ReportContentMenu target={{ type: 'review', id: review.id }} targetNoun="review" />
       </View>
 
-      <Text style={styles.title}>{review.title}</Text>
+      <Heading level={3} style={styles.title}>{review.title}</Heading>
       <Text style={styles.content}>{review.content}</Text>
 
       <View style={styles.footer}>
@@ -83,6 +86,8 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
           style={[styles.helpfulButton, isHelpful && styles.helpfulButtonActive]}
           onPress={handleHelpfulPress}
           activeOpacity={0.7}
+          accessibilityRole="button"
+          {...pressedProps(isHelpful)}
         >
           <Ionicons
             name={isHelpful ? 'thumbs-up' : 'thumbs-up-outline'}
@@ -101,6 +106,8 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
             onPress={() => onToggleVerify(review, !review.verified)}
             disabled={verifying}
             activeOpacity={0.7}
+            accessibilityRole="button"
+            accessibilityLabel={verifying ? 'Updating verification' : undefined}
           >
             <Ionicons
               name={review.verified ? 'shield-checkmark' : 'shield-outline'}
@@ -170,7 +177,7 @@ const styles = StyleSheet.create({
     gap: theme.spacing.sm,
   },
   stars: {
-    color: theme.colors.secondary,
+    color: theme.colors.warning,
     fontSize: theme.fontSize.sm,
   },
   date: {

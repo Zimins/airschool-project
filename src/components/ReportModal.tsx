@@ -22,6 +22,7 @@ import {
   reportService,
   validateReport,
 } from '../services/ReportService';
+import { Heading, activateOnSpace, dialogProps, fieldA11yProps, fieldErrorProps } from './a11y';
 
 interface ReportModalProps {
   visible: boolean;
@@ -76,18 +77,20 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
 
   const renderBody = () => {
     if (phase === 'checking') {
-      return <ActivityIndicator color={theme.colors.primary} style={styles.spinner} />;
+      return <ActivityIndicator color={theme.colors.primary} style={styles.spinner} accessibilityLabel="Loading" />;
     }
     if (phase === 'done' || phase === 'already') {
       return (
         <View style={styles.result}>
           <Ionicons name="checkmark-circle" size={48} color={theme.colors.success} />
-          <Text style={styles.resultTitle}>{phase === 'done' ? 'Thanks for letting us know' : 'Already reported'}</Text>
-          <Text style={styles.resultText} accessibilityLiveRegion="polite">
-            {phase === 'done'
-              ? `Our team will review this ${targetNoun} and remove it if it breaks our Community Guidelines.`
-              : ALREADY_REPORTED_MESSAGE}
-          </Text>
+          <View role="alert" style={styles.resultMessage}>
+            <Text style={styles.resultTitle}>{phase === 'done' ? 'Thanks for letting us know' : 'Already reported'}</Text>
+            <Text style={styles.resultText}>
+              {phase === 'done'
+                ? `Our team will review this ${targetNoun} and remove it if it breaks our Community Guidelines.`
+                : ALREADY_REPORTED_MESSAGE}
+            </Text>
+          </View>
           <Pressable style={[styles.button, styles.primaryButton]} onPress={onClose} accessibilityRole="button">
             <Text style={styles.primaryButtonText}>Close</Text>
           </Pressable>
@@ -96,10 +99,11 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
     }
 
     const sending = phase === 'sending';
+    const detailsLabel = `Details ${reason === 'other' ? '(required)' : '(optional)'}`;
     return (
       <>
-        <Text style={styles.subtitle}>Why are you reporting this {targetNoun}?</Text>
-        <View accessibilityRole="radiogroup" style={styles.reasons}>
+        <Text nativeID="report-reason-label" style={styles.subtitle}>Why are you reporting this {targetNoun}?</Text>
+        <View role="radiogroup" aria-labelledby="report-reason-label" style={styles.reasons}>
           {REPORT_REASONS.map((r) => {
             const selected = reason === r;
             return (
@@ -110,10 +114,14 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
                   setError(null);
                 }}
                 style={[styles.reason, selected && styles.reasonSelected]}
-                accessibilityRole="radio"
-                accessibilityState={{ checked: selected }}
-                accessibilityLabel={`${REPORT_REASON_LABELS[r].label}: ${REPORT_REASON_LABELS[r].description}`}
+                role="radio"
+                aria-checked={selected}
                 disabled={sending}
+                {...activateOnSpace(() => {
+                  if (sending) return;
+                  setReason(r);
+                  setError(null);
+                })}
               >
                 <Ionicons
                   name={selected ? 'radio-button-on' : 'radio-button-off'}
@@ -129,9 +137,7 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
           })}
         </View>
 
-        <Text style={styles.inputLabel}>
-          Details {reason === 'other' ? '(required)' : '(optional)'}
-        </Text>
+        <Text style={styles.inputLabel}>{detailsLabel}</Text>
         <TextInput
           style={styles.input}
           value={details}
@@ -148,14 +154,14 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
           multiline
           maxLength={REPORT_LIMITS.details}
           editable={!sending}
-          accessibilityLabel="Report details"
+          {...fieldA11yProps(detailsLabel, { errorId: 'report-error', invalid: Boolean(error), required: reason === 'other' })}
         />
         <Text style={styles.counter}>
           {details.trim().length}/{REPORT_LIMITS.details}
         </Text>
 
         {error && (
-          <Text style={styles.error} accessibilityRole="alert" accessibilityLiveRegion="assertive">
+          <Text style={styles.error} {...fieldErrorProps('report-error')}>
             {error}
           </Text>
         )}
@@ -174,9 +180,10 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
             onPress={submit}
             disabled={!reason || sending}
             accessibilityRole="button"
-            accessibilityState={{ disabled: !reason || sending }}
+            aria-disabled={!reason || sending}
+            accessibilityLabel={sending ? 'Sending report' : undefined}
           >
-            {sending ? <ActivityIndicator color="white" /> : <Text style={styles.primaryButtonText}>Submit report</Text>}
+            {sending ? <ActivityIndicator color="white" accessibilityLabel="Sending" /> : <Text style={styles.primaryButtonText}>Submit report</Text>}
           </Pressable>
         </View>
       </>
@@ -184,13 +191,19 @@ const ReportModal: React.FC<ReportModalProps> = ({ visible, target, targetNoun, 
   };
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'report-modal-title' })}
+    >
       <View style={styles.overlay}>
         <View style={styles.container} accessibilityViewIsModal>
           <View style={styles.header}>
-            <Text style={styles.title} accessibilityRole="header">
+            <Heading level={2} nativeID="report-modal-title" style={styles.title}>
               Report {targetNoun}
-            </Text>
+            </Heading>
             <Pressable onPress={onClose} accessibilityRole="button" accessibilityLabel="Close" hitSlop={8}>
               <Ionicons name="close" size={22} color={theme.colors.textSecondary} />
             </Pressable>
@@ -278,7 +291,7 @@ const styles = StyleSheet.create({
   input: {
     minHeight: 80,
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.sm,
     fontSize: theme.fontSize.base,
@@ -336,6 +349,9 @@ const styles = StyleSheet.create({
   result: {
     alignItems: 'center',
     paddingVertical: theme.spacing.md,
+  },
+  resultMessage: {
+    alignItems: 'center',
   },
   resultTitle: {
     fontSize: theme.fontSize.lg,

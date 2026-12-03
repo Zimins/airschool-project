@@ -12,6 +12,8 @@ import {
   Alert,
 } from 'react-native';
 import { theme } from '../styles/theme';
+import StarRatingInput from './StarRatingInput';
+import { Heading, dialogProps, fieldA11yProps } from './a11y';
 
 interface ReviewModalProps {
   visible: boolean;
@@ -102,6 +104,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       animationType="slide"
       transparent={true}
       onRequestClose={handleClose}
+      {...dialogProps({ labelledBy: 'review-modal-title' })}
     >
       <KeyboardAvoidingView
         style={styles.container}
@@ -112,32 +115,22 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
         <View style={styles.modalContent}>
           <ScrollView showsVerticalScrollIndicator={false}>
             <View style={styles.header}>
-              <Text style={styles.modalTitle}>Write Review for {schoolName}</Text>
-              <TouchableOpacity onPress={handleClose} style={styles.closeButton}>
-                <Text style={styles.closeButtonText}>✕</Text>
+              <Heading level={2} nativeID="review-modal-title" style={styles.modalTitle}>
+                Write Review for {schoolName}
+              </Heading>
+              <TouchableOpacity
+                onPress={handleClose}
+                style={styles.closeButton}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
+                <Text style={styles.closeButtonText} aria-hidden>✕</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.ratingSection}>
-              <Text style={styles.ratingLabel}>Please select your rating</Text>
-              <View style={styles.starsContainer}>
-                {[1, 2, 3, 4, 5].map((star) => (
-                  <TouchableOpacity
-                    key={star}
-                    onPress={() => setRating(star)}
-                    style={styles.starButton}
-                  >
-                    <Text
-                      style={[
-                        styles.star,
-                        star <= rating && styles.starActive,
-                      ]}
-                    >
-                      ★
-                    </Text>
-                  </TouchableOpacity>
-                ))}
-              </View>
+              <Text nativeID="review-rating-label" style={styles.ratingLabel}>Please select your rating</Text>
+              <StarRatingInput value={rating} onChange={setRating} labelledBy="review-rating-label" />
             </View>
 
             <View style={styles.inputSection}>
@@ -148,6 +141,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
                 value={title}
                 onChangeText={setTitle}
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('Title', { required: true })}
               />
             </View>
 
@@ -162,6 +156,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
                 numberOfLines={6}
                 textAlignVertical="top"
                 placeholderTextColor={theme.colors.textSecondary}
+                {...fieldA11yProps('Review Content', { required: true })}
               />
             </View>
 
@@ -169,6 +164,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
               <TouchableOpacity
                 style={[styles.button, styles.cancelButton]}
                 onPress={handleClose}
+                accessibilityRole="button"
               >
                 <Text style={styles.cancelButtonText}>Cancel</Text>
               </TouchableOpacity>
@@ -177,6 +173,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
                 style={[styles.button, styles.submitButton, submitting && styles.submitButtonDisabled]}
                 onPress={handleSubmit}
                 disabled={submitting}
+                accessibilityRole="button"
               >
                 <Text style={styles.submitButtonText}>{submitting ? 'Submitting...' : 'Submit'}</Text>
               </TouchableOpacity>
@@ -211,6 +208,8 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.lg,
   },
   modalTitle: {
+    flex: 1,
+    marginRight: theme.spacing.sm,
     fontSize: theme.fontSize.xl,
     fontWeight: 'bold',
     color: theme.colors.text,
@@ -230,21 +229,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     marginBottom: theme.spacing.md,
   },
-  starsContainer: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
-  },
-  starButton: {
-    padding: theme.spacing.sm,
-  },
-  star: {
-    fontSize: 36,
-    color: theme.colors.border,
-  },
-  starActive: {
-    color: theme.colors.secondary,
-  },
   inputSection: {
     marginBottom: theme.spacing.lg,
   },
@@ -256,7 +240,7 @@ const styles = StyleSheet.create({
   },
   titleInput: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,
@@ -264,7 +248,7 @@ const styles = StyleSheet.create({
   },
   contentInput: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,

@@ -31,6 +31,7 @@ import { useAuth } from '../context/AuthContext';
 import { usePasswordReset } from '../../App';
 import { useAppSettings } from '../context/AppSettingsContext';
 import { US_STATES } from '../data/usStates';
+import { Heading, StatusMessage, fieldA11yProps, pressedProps, visuallyHidden } from '../components/a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'Home'>;
 
@@ -217,8 +218,8 @@ const HomeScreen = () => {
       >
         <View style={styles.headerContent}>
           <View style={styles.headerTop}>
-            <View>
-              <Text style={styles.headerTitle}>{settings.app_name}</Text>
+            <View style={styles.headerTitleBlock}>
+              <Heading level={1} style={styles.headerTitle}>{settings.app_name}</Heading>
               <Text style={styles.headerTagline}>{settings.app_tagline}</Text>
             </View>
             <View style={styles.headerButtons}>
@@ -274,6 +275,7 @@ const HomeScreen = () => {
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={theme.colors.textSecondary}
+            {...fieldA11yProps('Search flight schools by name or location')}
           />
         </View>
       </View>
@@ -300,8 +302,8 @@ const HomeScreen = () => {
       </View>
 
       {stateTags.length > 1 && (
-        <View style={styles.stateFilterSection}>
-          <Text style={styles.stateFilterLabel}>Filter by US State</Text>
+        <View style={styles.stateFilterSection} role="group" aria-labelledby="home-state-filter-label">
+          <Text nativeID="home-state-filter-label" style={styles.stateFilterLabel}>Filter by US State</Text>
           <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsContainer}>
             {stateTags.map(state => (
               <TouchableOpacity
@@ -314,8 +316,7 @@ const HomeScreen = () => {
                   setSelectedTag('All');
                 }}
                 accessibilityRole="button"
-                accessibilityState={{ selected: selectedState === state }}
-                accessibilityLabel={`Filter by state ${state}`}
+                {...pressedProps(selectedState === state)}
               >
                 <Text style={[styles.tagText, selectedState === state && styles.tagTextActive]}>{state}</Text>
               </TouchableOpacity>
@@ -324,8 +325,8 @@ const HomeScreen = () => {
         </View>
       )}
 
-      <View style={styles.stateFilterSection}>
-        <Text style={styles.stateFilterLabel}>
+      <View style={styles.stateFilterSection} role="group" aria-labelledby="home-city-filter-label">
+        <Text nativeID="home-city-filter-label" style={styles.stateFilterLabel}>
           {selectedState === 'All' ? 'Popular Cities' : 'Filter by City'}
         </Text>
         <ScrollView horizontal showsHorizontalScrollIndicator={false} style={styles.tagsContainer}>
@@ -335,14 +336,22 @@ const HomeScreen = () => {
               style={[styles.tagButton, selectedTag === tag && styles.tagButtonActive]}
               onPress={() => setSelectedTag(tag)}
               accessibilityRole="button"
-              accessibilityState={{ selected: selectedTag === tag }}
-              accessibilityLabel={`Filter by city ${tag}`}
+              {...pressedProps(selectedTag === tag)}
             >
               <Text style={[styles.tagText, selectedTag === tag && styles.tagTextActive]}>{tag}</Text>
             </TouchableOpacity>
           ))}
         </ScrollView>
       </View>
+
+      <Heading level={2} style={visuallyHidden}>Flight schools</Heading>
+      <StatusMessage
+        message={
+          isLoading
+            ? 'Loading flight schools'
+            : `${filteredSchools.length} ${filteredSchools.length === 1 ? 'flight school' : 'flight schools'} found`
+        }
+      />
     </View>
   );
 
@@ -356,13 +365,18 @@ const HomeScreen = () => {
 
   const renderFooter = () => (
     <View style={styles.footerWrapper}>
-      <Text style={styles.footerTitle}>Follow Us</Text>
+      <Heading level={2} style={styles.footerTitle}>Follow Us</Heading>
       <Text style={styles.footerSubtitle}>Stay connected for the latest updates</Text>
 
       <View style={styles.socialButtonsContainer}>
-        <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialMediaPress('instagram')}>
+        <TouchableOpacity
+          style={styles.socialButton}
+          onPress={() => handleSocialMediaPress('instagram')}
+          accessibilityRole="link"
+        >
+          {/* Darker end stops keep the white label above 4.5:1. */}
           <LinearGradient
-            colors={['#833AB4', '#C13584', '#E1306C', '#FD1D1D', '#F56040', '#FCAF45']}
+            colors={['#833AB4', '#C13584', '#C2185B']}
             start={{ x: 0, y: 0 }}
             end={{ x: 1, y: 1 }}
             style={styles.socialButtonGradient}
@@ -372,7 +386,11 @@ const HomeScreen = () => {
           </LinearGradient>
         </TouchableOpacity>
 
-        <TouchableOpacity style={styles.socialButton} onPress={() => handleSocialMediaPress('tiktok')}>
+        <TouchableOpacity
+          style={styles.socialButton}
+          onPress={() => handleSocialMediaPress('tiktok')}
+          accessibilityRole="link"
+        >
           <LinearGradient
             colors={['#000000', '#010101']}
             start={{ x: 0, y: 0 }}
@@ -400,7 +418,10 @@ const HomeScreen = () => {
 
   return (
     <View style={styles.container}>
+      {/* The whole scrolling page is the main landmark: the list items cannot be
+          wrapped separately, and a banner/contentinfo inside main is invalid. */}
       <FlatList
+        role="main"
         data={filteredSchools}
         keyExtractor={keyExtractor}
         renderItem={renderItem}
@@ -409,16 +430,16 @@ const HomeScreen = () => {
         ListEmptyComponent={
           isLoading ? (
             <View style={styles.listLoadingContainer}>
-              <ActivityIndicator size="large" color={theme.colors.primary} />
+              <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading" />
               <Text style={styles.listLoadingText}>Loading flight schools...</Text>
             </View>
           ) : allSchools.length === 0 ? (
             // Schools never loaded — this is a genuine data/connection failure.
             <View style={styles.emptyContainer}>
               <Ionicons name="warning-outline" size={48} color={theme.colors.error} />
-              <Text style={styles.emptyText}>Database Connection Failed</Text>
+              <Text style={styles.emptyText} role="alert">Database Connection Failed</Text>
               <Text style={styles.emptySubtext}>Please check Supabase configuration and ensure flight_schools table exists.</Text>
-              <TouchableOpacity style={styles.retryButton} onPress={loadFlightSchools}>
+              <TouchableOpacity style={styles.retryButton} onPress={loadFlightSchools} accessibilityRole="button">
                 <Ionicons name="refresh-outline" size={20} color="white" />
                 <Text style={styles.retryButtonText}>Retry</Text>
               </TouchableOpacity>
@@ -538,6 +559,10 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     marginBottom: theme.spacing.lg,
   },
+  // Lets a long app name wrap instead of pushing the buttons off screen (200% zoom).
+  headerTitleBlock: {
+    flexShrink: 1,
+  },
   headerTitle: {
     fontSize: theme.fontSize.display,
     fontWeight: 'bold',
@@ -546,7 +571,7 @@ const styles = StyleSheet.create({
   },
   headerTagline: {
     fontSize: theme.fontSize.sm,
-    color: 'rgba(255, 255, 255, 0.8)',
+    color: 'rgba(255, 255, 255, 0.92)',
     marginTop: theme.spacing.xs,
   },
   headerButtons: {
@@ -619,7 +644,9 @@ const styles = StyleSheet.create({
   },
   tagsContainer: {
     paddingHorizontal: theme.spacing.lg,
-    marginBottom: theme.spacing.sm,
+    // Room for the keyboard focus ring, which the scroll view would clip.
+    paddingVertical: theme.spacing.xs,
+    marginBottom: theme.spacing.xs,
   },
   stateFilterSection: {
     marginTop: theme.spacing.xs,
@@ -629,7 +656,6 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: theme.colors.textSecondary,
     paddingHorizontal: theme.spacing.lg,
-    marginBottom: theme.spacing.xs,
   },
   tagButton: {
     paddingHorizontal: theme.spacing.lg,

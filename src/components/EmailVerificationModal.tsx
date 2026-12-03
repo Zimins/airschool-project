@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { ActivityIndicator, Modal, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 /** Seconds before "Resend" can be pressed again (Supabase also rate-limits). */
 const RESEND_COOLDOWN_SECONDS = 60;
@@ -82,28 +83,36 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
   const resendDisabled = sending || cooldown > 0;
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'email-verification-title' })}
+    >
       <View style={styles.overlay}>
         <View style={styles.container} accessibilityViewIsModal testID="email-verification-modal">
           <Ionicons name="mail-unread-outline" size={48} color={theme.colors.primary} />
-          <Text style={styles.title} accessibilityRole="header">
+          <Heading level={2} nativeID="email-verification-title" style={styles.title}>
             Verify your email to write reviews
-          </Text>
+          </Heading>
           <Text style={styles.message}>
             To keep reviews trustworthy, only members with a verified email address can write them. We sent a
             verification link to <Text style={styles.email}>{email}</Text>. Open the link, then come back and tap
             “I've verified”.
           </Text>
 
-          {status ? (
-            <Text
-              style={[styles.status, status.kind === 'error' ? styles.statusError : styles.statusInfo]}
-              accessibilityLiveRegion="polite"
-              accessibilityRole="alert"
-            >
-              {status.text}
-            </Text>
-          ) : null}
+          {/* Always mounted so screen readers announce the message when it appears. */}
+          <View aria-live="polite">
+            {status ? (
+              <Text
+                style={[styles.status, status.kind === 'error' ? styles.statusError : styles.statusInfo]}
+                role={status.kind === 'error' ? 'alert' : 'status'}
+              >
+                {status.text}
+              </Text>
+            ) : null}
+          </View>
 
           <TouchableOpacity
             style={[styles.button, styles.primaryButton, checking && styles.disabled]}
@@ -112,7 +121,7 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
             accessibilityRole="button"
             accessibilityLabel="I've verified my email"
           >
-            {checking ? <ActivityIndicator color="white" /> : <Text style={styles.primaryText}>I've verified</Text>}
+            {checking ? <ActivityIndicator color="white" accessibilityLabel="Checking" /> : <Text style={styles.primaryText}>I've verified</Text>}
           </TouchableOpacity>
 
           <TouchableOpacity
@@ -120,10 +129,11 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
             onPress={handleResend}
             disabled={resendDisabled}
             accessibilityRole="button"
-            accessibilityLabel="Resend verification email"
+            // Only while the spinner replaces the text; otherwise the visible text is the name.
+            accessibilityLabel={sending ? 'Resend verification email' : undefined}
           >
             {sending ? (
-              <ActivityIndicator color={theme.colors.primary} />
+              <ActivityIndicator color={theme.colors.primary} accessibilityLabel="Sending" />
             ) : (
               <Text style={styles.secondaryText}>
                 {cooldown > 0 ? `Resend verification email (${cooldown}s)` : 'Resend verification email'}
@@ -135,7 +145,6 @@ const EmailVerificationModal: React.FC<EmailVerificationModalProps> = ({
             style={styles.linkButton}
             onPress={onClose}
             accessibilityRole="button"
-            accessibilityLabel="Close"
           >
             <Text style={styles.linkText}>Close</Text>
           </TouchableOpacity>

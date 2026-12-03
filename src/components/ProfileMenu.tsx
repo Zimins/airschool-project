@@ -5,12 +5,14 @@ import {
   StyleSheet,
   TouchableOpacity,
   Modal,
+  Pressable,
   Alert,
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
 import { User, UserSession } from '../types/auth';
+import { dialogProps } from './a11y';
 
 interface ProfileMenuProps {
   visible: boolean;
@@ -94,75 +96,74 @@ const ProfileMenu: React.FC<ProfileMenuProps> = ({
       transparent
       animationType="fade"
       onRequestClose={onClose}
+      {...dialogProps({ label: 'Profile menu' })}
     >
-      <TouchableOpacity
-        style={styles.overlay}
-        activeOpacity={1}
-        onPress={onClose}
-      >
+      <View style={styles.overlay}>
+        {/* Click-outside area; keyboard users close the menu with Escape. */}
+        <Pressable style={StyleSheet.absoluteFill} onPress={onClose} focusable={false} aria-hidden />
         <View style={styles.menuContainer}>
-          <TouchableOpacity activeOpacity={1}>
-            {/* Header */}
-            <View style={styles.header}>
-              <View style={styles.avatarContainer}>
-                <Text style={styles.avatarText}>
-                  {getInitials(user)}
-                </Text>
-              </View>
-              <View style={styles.userInfo}>
-                <Text style={styles.userName}>
-                  {user?.nickname || user?.email?.split('@')[0] || 'User'}
-                </Text>
-                <Text style={styles.userEmail}>{user?.email || ''}</Text>
-                {isAdmin && (
-                  <View style={styles.roleBadge}>
-                    <Ionicons name="shield-checkmark" size={12} color={theme.colors.primary} />
-                    <Text style={styles.roleText}>Admin</Text>
-                  </View>
-                )}
-              </View>
+          {/* Header */}
+          <View style={styles.header}>
+            <View style={styles.avatarContainer}>
+              <Text style={styles.avatarText} aria-hidden>
+                {getInitials(user)}
+              </Text>
             </View>
-
-            {/* Menu Items */}
-            <View style={styles.menuItems}>
+            <View style={styles.userInfo}>
+              <Text style={styles.userName}>
+                {user?.nickname || user?.email?.split('@')[0] || 'User'}
+              </Text>
+              <Text style={styles.userEmail}>{user?.email || ''}</Text>
               {isAdmin && (
-                <TouchableOpacity
-                  style={styles.menuItem}
-                  onPress={() => {
-                    onClose();
-                    onNavigateToAdmin?.();
-                  }}
-                >
-                  <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.text} />
-                  <Text style={styles.menuItemText}>Admin Dashboard</Text>
-                </TouchableOpacity>
+                <View style={styles.roleBadge}>
+                  <Ionicons name="shield-checkmark" size={12} color={theme.colors.primary} />
+                  <Text style={styles.roleText}>Admin</Text>
+                </View>
               )}
+            </View>
+          </View>
 
+          {/* Menu Items */}
+          <View style={styles.menuItems}>
+            {isAdmin && (
               <TouchableOpacity
                 style={styles.menuItem}
                 onPress={() => {
                   onClose();
-                  onShowProfileSettings?.();
+                  onNavigateToAdmin?.();
                 }}
+                accessibilityRole="button"
               >
-                <Ionicons name="person-outline" size={20} color={theme.colors.text} />
-                <Text style={styles.menuItemText}>Profile Settings</Text>
+                <Ionicons name="shield-checkmark-outline" size={20} color={theme.colors.text} />
+                <Text style={styles.menuItemText}>Admin Dashboard</Text>
               </TouchableOpacity>
+            )}
 
-              <View style={styles.divider} />
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={() => {
+                onClose();
+                onShowProfileSettings?.();
+              }}
+              accessibilityRole="button"
+            >
+              <Ionicons name="person-outline" size={20} color={theme.colors.text} />
+              <Text style={styles.menuItemText}>Profile Settings</Text>
+            </TouchableOpacity>
 
-              <TouchableOpacity
-                style={styles.menuItem}
-                onPress={handleLogout}
-              >
-                <Ionicons name="log-out-outline" size={20} color={theme.colors.error} />
-                <Text style={[styles.menuItemText, styles.logoutText]}>Logout</Text>
-              </TouchableOpacity>
-            </View>
-          </TouchableOpacity>
+            <View style={styles.divider} />
+
+            <TouchableOpacity
+              style={styles.menuItem}
+              onPress={handleLogout}
+              accessibilityRole="button"
+            >
+              <Ionicons name="log-out-outline" size={20} color={theme.colors.error} />
+              <Text style={[styles.menuItemText, styles.logoutText]}>Logout</Text>
+            </TouchableOpacity>
+          </View>
         </View>
-      </TouchableOpacity>
-
+      </View>
     </Modal>
   );
 };

@@ -2,6 +2,7 @@ import React from 'react';
 import { Linking, Modal, Platform, StyleSheet, Text, TouchableOpacity, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 interface RequestInfoModalProps {
   visible: boolean;
@@ -71,11 +72,19 @@ const RequestInfoModal: React.FC<RequestInfoModalProps> = ({ visible, onClose, s
   const hasAnyContact = Boolean(phone || email || website);
 
   return (
-    <Modal visible={visible} transparent animationType="fade" onRequestClose={onClose}>
+    <Modal
+      visible={visible}
+      transparent
+      animationType="fade"
+      onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'request-info-title' })}
+    >
       <View style={styles.overlay}>
         <View style={styles.container} accessibilityViewIsModal>
           <View style={styles.header}>
-            <Text style={styles.title}>Request more information</Text>
+            <Heading level={2} nativeID="request-info-title" style={styles.title}>
+              Request more information
+            </Heading>
             <TouchableOpacity
               onPress={onClose}
               style={styles.closeButton}
@@ -96,7 +105,6 @@ const RequestInfoModal: React.FC<RequestInfoModalProps> = ({ visible, onClose, s
               style={[styles.option, styles.optionPrimary]}
               onPress={() => openLink(buildInfoRequestMailto(email, schoolName, requester))}
               accessibilityRole="button"
-              accessibilityLabel={`Email ${schoolName} at ${email}`}
             >
               <Ionicons name="mail-outline" size={22} color="white" />
               <View style={styles.optionText}>
@@ -111,7 +119,6 @@ const RequestInfoModal: React.FC<RequestInfoModalProps> = ({ visible, onClose, s
               style={styles.option}
               onPress={() => openLink(`tel:${phone.replace(/[^\d+]/g, '')}`)}
               accessibilityRole="button"
-              accessibilityLabel={`Call ${schoolName} at ${phone}`}
             >
               <Ionicons name="call-outline" size={22} color={theme.colors.primary} />
               <View style={styles.optionText}>
@@ -125,8 +132,7 @@ const RequestInfoModal: React.FC<RequestInfoModalProps> = ({ visible, onClose, s
             <TouchableOpacity
               style={styles.option}
               onPress={() => openLink(normalizeWebsite(website))}
-              accessibilityRole="button"
-              accessibilityLabel={`Visit ${schoolName} website`}
+              accessibilityRole="link"
             >
               <Ionicons name="globe-outline" size={22} color={theme.colors.primary} />
               <View style={styles.optionText}>
@@ -222,7 +228,7 @@ const styles = StyleSheet.create({
   },
   optionValuePrimary: {
     fontSize: theme.fontSize.sm,
-    color: 'rgba(255,255,255,0.85)',
+    color: 'rgba(255,255,255,0.92)',
     marginTop: 2,
   },
   doneButton: {
