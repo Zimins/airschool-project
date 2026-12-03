@@ -41,7 +41,7 @@ In December 2026 we reviewed every main page: the home page and the flight schoo
 - **Forms.** Every form field has a label that screen readers announce. Error messages are announced as soon as they appear, and the field with the problem is marked as invalid.
 - **Names and text alternatives.** Icon-only buttons have names (for example "Close", "Show password" or "Open profile menu"), photos have text alternatives, and decorative icons are hidden from screen readers.
 - **Star ratings.** The rating picker works like a group of radio buttons: use the arrow keys to choose 1 to 5 stars, and screen readers announce the selected rating. Ratings shown on schools and reviews are announced as text, for example "Rated 4 out of 5".
-- **Page structure.** Each page has a unique, descriptive title, one main heading and a logical heading order, and uses landmarks (header, navigation, main content, footer). The page language is set to English.
+- **Page structure.** Each page has a unique, descriptive title, one main heading and a logical heading order, and marks its main content (and, in the admin area, the navigation) as landmarks. The page language is set to English.
 - **Contrast and zoom.** Text has a contrast ratio of at least 4.5 to 1 against its background (3 to 1 for large text), and layouts adapt when the page is zoomed to 200%.
 - **Status messages.** Changes such as the number of schools found by a search are announced without moving the focus.
 - **Testing.** Automated accessibility and keyboard tests run on the main pages, so that problems are caught before release.
