@@ -4,6 +4,7 @@ import {
   KeyboardAvoidingView,
   Modal,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -12,6 +13,7 @@ import {
   View,
 } from 'react-native';
 import { theme } from '../styles/theme';
+import { Heading, activateOnSpace, dialogProps, fieldA11yProps, fieldErrorProps } from './a11y';
 
 export const POST_CATEGORIES = ['Experience', 'Tips', 'Question', 'Discussion'] as const;
 export type PostCategory = (typeof POST_CATEGORIES)[number];
@@ -89,40 +91,54 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ visible, onClose, onS
   };
 
   return (
-    <Modal visible={visible} animationType="slide" transparent onRequestClose={handleClose}>
+    <Modal
+      visible={visible}
+      animationType="slide"
+      transparent
+      onRequestClose={handleClose}
+      {...dialogProps({ labelledBy: 'create-post-title' })}
+    >
       <KeyboardAvoidingView style={styles.container} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.backdrop} onTouchEnd={handleClose} />
 
         <View style={styles.modalContent}>
           <ScrollView showsVerticalScrollIndicator={false} keyboardShouldPersistTaps="handled">
             <View style={styles.header}>
-              <Text style={styles.modalTitle}>New Post</Text>
+              <Heading level={2} nativeID="create-post-title" style={styles.modalTitle}>
+                New Post
+              </Heading>
               <TouchableOpacity
                 onPress={handleClose}
                 style={styles.closeButton}
                 accessibilityRole="button"
                 accessibilityLabel="Close"
               >
-                <Text style={styles.closeButtonText}>✕</Text>
+                <Text aria-hidden style={styles.closeButtonText}>✕</Text>
               </TouchableOpacity>
             </View>
 
             <View style={styles.inputSection}>
-              <Text style={styles.inputLabel}>Category</Text>
-              <View style={styles.categoryRow}>
+              <Text style={styles.inputLabel} nativeID="create-post-category-label">
+                Category
+              </Text>
+              <View style={styles.categoryRow} role="radiogroup" aria-labelledby="create-post-category-label">
                 {POST_CATEGORIES.map((item) => {
                   const active = item === category;
                   return (
-                    <TouchableOpacity
+                    <Pressable
                       key={item}
-                      style={[styles.categoryChip, active && styles.categoryChipActive]}
+                      style={({ pressed }) => [
+                        styles.categoryChip,
+                        active && styles.categoryChipActive,
+                        pressed && styles.pressed,
+                      ]}
                       onPress={() => setCategory(item)}
-                      accessibilityRole="radio"
-                      accessibilityState={{ selected: active }}
-                      accessibilityLabel={`Category ${item}`}
+                      role="radio"
+                      aria-checked={active}
+                      {...activateOnSpace(() => setCategory(item))}
                     >
                       <Text style={[styles.categoryChipText, active && styles.categoryChipTextActive]}>{item}</Text>
-                    </TouchableOpacity>
+                    </Pressable>
                   );
                 })}
               </View>
@@ -137,7 +153,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ visible, onClose, onS
                 onChangeText={setTitle}
                 placeholderTextColor={theme.colors.textSecondary}
                 maxLength={120}
-                accessibilityLabel="Post title"
+                {...fieldA11yProps('Title', { errorId: 'create-post-error', invalid: error === 'Please enter a title.', required: true })}
               />
             </View>
 
@@ -152,12 +168,16 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ visible, onClose, onS
                 numberOfLines={6}
                 textAlignVertical="top"
                 placeholderTextColor={theme.colors.textSecondary}
-                accessibilityLabel="Post content"
+                {...fieldA11yProps('Content', {
+                  errorId: 'create-post-error',
+                  invalid: error === 'Please write some content.',
+                  required: true,
+                })}
               />
             </View>
 
             {error ? (
-              <Text style={styles.errorText} accessibilityLiveRegion="polite">
+              <Text style={styles.errorText} {...fieldErrorProps('create-post-error')}>
                 {error}
               </Text>
             ) : null}
@@ -178,7 +198,7 @@ const CreatePostModal: React.FC<CreatePostModalProps> = ({ visible, onClose, onS
                 onPress={handleSubmit}
                 disabled={submitting}
                 accessibilityRole="button"
-                accessibilityLabel="Publish post"
+                aria-busy={submitting}
               >
                 <Text style={styles.submitButtonText}>{submitting ? 'Publishing...' : 'Publish'}</Text>
               </TouchableOpacity>
@@ -246,6 +266,9 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: theme.colors.border,
   },
+  pressed: {
+    opacity: 0.7,
+  },
   categoryChipActive: {
     backgroundColor: theme.colors.primary,
     borderColor: theme.colors.primary,
@@ -260,7 +283,7 @@ const styles = StyleSheet.create({
   },
   titleInput: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,
@@ -268,7 +291,7 @@ const styles = StyleSheet.create({
   },
   contentInput: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,

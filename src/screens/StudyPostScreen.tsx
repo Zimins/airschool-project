@@ -16,6 +16,7 @@ import * as Linking from 'expo-linking';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { theme } from '../styles/theme';
 import StudyPostArticle from '../components/StudyPostArticle';
+import { Heading, StatusMessage } from '../components/a11y';
 import { StudyMaterialService, StudyPost, studyPostPath } from '../services/StudyMaterialService';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'StudyPost'>;
@@ -104,14 +105,23 @@ const StudyPostScreen = () => {
 
   const renderBody = () => {
     if (loading) {
-      return <ActivityIndicator size="large" color={theme.colors.primary} style={styles.statusIndicator} />;
+      return (
+        <ActivityIndicator
+          size="large"
+          color={theme.colors.primary}
+          style={styles.statusIndicator}
+          accessibilityLabel="Loading post"
+        />
+      );
     }
 
     if (failed) {
       return (
         <View style={styles.statusContainer}>
           <Ionicons name="cloud-offline-outline" size={40} color={theme.colors.textSecondary} />
-          <Text style={styles.statusText}>We couldn't load this post. Please try again.</Text>
+          <Text style={styles.statusText} role="alert">
+            We couldn't load this post. Please try again.
+          </Text>
           <TouchableOpacity style={styles.primaryButton} onPress={loadPost} accessibilityRole="button">
             <Text style={styles.primaryButtonText}>Try Again</Text>
           </TouchableOpacity>
@@ -139,7 +149,7 @@ const StudyPostScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <View role="main" style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={handleBack}
@@ -149,19 +159,28 @@ const StudyPostScreen = () => {
         >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} numberOfLines={1}>
-          Study Materials
-        </Text>
+        {/* The post title is the page's <h1>; until a post is shown, this bar title is. */}
+        {post ? (
+          <Text style={styles.headerTitle} numberOfLines={1}>
+            Study Materials
+          </Text>
+        ) : (
+          <Heading level={1} style={styles.headerTitle} numberOfLines={1}>
+            Study Materials
+          </Heading>
+        )}
         {post && (
           <TouchableOpacity
             onPress={handleShare}
             style={styles.shareButton}
             accessibilityRole="button"
-            accessibilityLabel={Platform.OS === 'web' ? 'Copy link to this post' : 'Share this post'}
+            accessibilityLabel={
+              copied ? 'Link copied' : Platform.OS === 'web' ? 'Copy link to this post' : 'Share this post'
+            }
             testID="study-share-button"
           >
             <Ionicons name={copied ? 'checkmark' : Platform.OS === 'web' ? 'link-outline' : 'share-outline'} size={18} color={theme.colors.primaryDark} />
-            <Text style={styles.shareButtonText} aria-live="polite">
+            <Text style={styles.shareButtonText}>
               {copied ? 'Link copied' : Platform.OS === 'web' ? 'Copy link' : 'Share'}
             </Text>
           </TouchableOpacity>
@@ -171,6 +190,7 @@ const StudyPostScreen = () => {
       <ScrollView style={styles.scroll} contentContainerStyle={styles.scrollContent}>
         <View style={styles.page}>{renderBody()}</View>
       </ScrollView>
+      <StatusMessage message={copied ? 'Link copied to the clipboard' : ''} />
     </View>
   );
 };

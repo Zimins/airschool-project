@@ -1,6 +1,7 @@
 import React from 'react';
 import { View, Text, StyleSheet, Modal, TouchableOpacity, Platform } from 'react-native';
 import { theme } from '../styles/theme';
+import { Heading, dialogProps } from './a11y';
 
 interface WebAlertProps {
   visible: boolean;
@@ -20,12 +21,13 @@ const WebAlert: React.FC<WebAlertProps> = ({ visible, title, message, onClose })
       visible={visible}
       animationType="fade"
       onRequestClose={onClose}
+      {...dialogProps({ labelledBy: 'web-alert-title' })}
     >
       <View style={styles.overlay}>
         <View style={styles.alertBox}>
-          <Text style={styles.title}>{title}</Text>
+          <Heading level={2} nativeID="web-alert-title" style={styles.title}>{title}</Heading>
           {message && <Text style={styles.message}>{message}</Text>}
-          <TouchableOpacity style={styles.button} onPress={onClose}>
+          <TouchableOpacity style={styles.button} onPress={onClose} accessibilityRole="button">
             <Text style={styles.buttonText}>OK</Text>
           </TouchableOpacity>
         </View>

@@ -1,4 +1,6 @@
-import { Platform, StyleSheet } from 'react-native';
+import React from 'react';
+import { Linking, Platform, StyleSheet, Text } from 'react-native';
+import type { ASTNode, RenderRules } from 'react-native-markdown-display';
 import { theme } from './theme';
 
 const monospaceFont = Platform.select({
@@ -44,6 +46,8 @@ export const markdownStyles = StyleSheet.create({
   },
   link: {
     color: theme.colors.primary,
+    // Links must not rely on color alone inside body text (WCAG 1.4.1).
+    textDecorationLine: 'underline',
   },
   blockquote: {
     backgroundColor: theme.colors.surfaceElevated,
@@ -89,3 +93,52 @@ export const markdownStyles = StyleSheet.create({
     marginVertical: theme.spacing.md,
   },
 });
+
+/**
+ * Accessible render rules for react-native-markdown-display; pass them with
+ * `rules={markdownRules}` next to `style={markdownStyles}` (WCAG 2.1 AA, LIGH-575):
+ * - Markdown headings become real headings, one level below the page title:
+ *   the page's own title is the only <h1>, so `#` is <h2>, `##` is <h3>, …
+ * - Links are real links on the web (<a href>), so Tab reaches them and they
+ *   show their address; like before they open in a new tab.
+ */
+const headingRule =
+  (level: number) =>
+  (node: ASTNode, children: React.ReactNode[], _parents: ASTNode[], styles: any) =>
+    React.createElement(
+      Text,
+      {
+        key: node.key,
+        role: 'heading',
+        'aria-level': Math.min(level + 1, 6),
+        style: styles[`_VIEW_SAFE_heading${level}`],
+      } as React.ComponentProps<typeof Text>,
+      children,
+    );
+
+export const markdownRules: RenderRules = {
+  heading1: headingRule(1),
+  heading2: headingRule(2),
+  heading3: headingRule(3),
+  heading4: headingRule(4),
+  heading5: headingRule(5),
+  heading6: headingRule(6),
+  link: (node, children, _parents, styles, onLinkPress) => {
+    const href = String(node.attributes?.href ?? '');
+    const linkProps =
+      Platform.OS === 'web' && !onLinkPress
+        ? { href, hrefAttrs: { target: '_blank', rel: 'noopener noreferrer' } }
+        : {
+            onPress: () => {
+              if (!href) return;
+              if (!onLinkPress || onLinkPress(href)) Linking.openURL(href);
+            },
+          };
+    return React.createElement(
+      Text,
+      // href/hrefAttrs are React Native Web props, missing from RN's Text types.
+      { key: node.key, style: styles.link, accessibilityRole: 'link', ...linkProps } as unknown as React.ComponentProps<typeof Text>,
+      children,
+    );
+  },
+};

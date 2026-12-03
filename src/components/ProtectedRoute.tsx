@@ -30,8 +30,8 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
   // Show loading spinner while checking authentication
   if (state.isLoading) {
     return (
-      <View style={styles.loadingContainer}>
-        <ActivityIndicator size="large" color={theme.colors.primary} />
+      <View style={styles.loadingContainer} role="status">
+        <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading" />
         <Text style={styles.loadingText}>Checking authentication...</Text>
       </View>
     );
@@ -47,7 +47,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }, [navigation, fallbackRoute]);
 
     return (
-      <View style={styles.messageContainer}>
+      <View style={styles.messageContainer} role="status">
         <Text style={styles.messageText}>Redirecting to login...</Text>
       </View>
     );
@@ -63,7 +63,7 @@ export const ProtectedRoute: React.FC<ProtectedRouteProps> = ({
     }, [navigation]);
 
     return (
-      <View style={styles.messageContainer}>
+      <View style={styles.messageContainer} role="status">
         <Text style={styles.messageText}>Admin access required</Text>
         <Text style={styles.submessageText}>Redirecting to home...</Text>
       </View>

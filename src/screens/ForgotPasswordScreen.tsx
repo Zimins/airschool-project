@@ -18,6 +18,7 @@ import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { theme } from '../styles/theme';
 import { AuthService } from '../services/AuthService';
+import { Heading, fieldA11yProps, fieldErrorProps } from '../components/a11y';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'ForgotPassword'>;
 
@@ -57,6 +58,7 @@ const ForgotPasswordScreen = () => {
 
   return (
     <KeyboardAvoidingView
+      role="main"
       style={styles.container}
       behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
     >
@@ -65,7 +67,12 @@ const ForgotPasswordScreen = () => {
         showsVerticalScrollIndicator={false}
         keyboardShouldPersistTaps="handled"
       >
-        <TouchableOpacity style={styles.backButton} onPress={handleBackToLogin}>
+        <TouchableOpacity
+          style={styles.backButton}
+          onPress={handleBackToLogin}
+          accessibilityRole="button"
+          accessibilityLabel="Back to Login"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
 
@@ -73,7 +80,7 @@ const ForgotPasswordScreen = () => {
           <View style={styles.iconContainer}>
             <Ionicons name="mail-outline" size={48} color={theme.colors.primary} />
           </View>
-          <Text style={styles.title}>Reset Password</Text>
+          <Heading level={1} style={styles.title}>Reset Password</Heading>
           <Text style={styles.subtitle}>
             Enter your email and we'll send you a link to reset your password
           </Text>
@@ -92,13 +99,21 @@ const ForgotPasswordScreen = () => {
                 autoCapitalize="none"
                 placeholderTextColor={theme.colors.textSecondary}
                 editable={!loading}
+                autoComplete="email"
+                {...fieldA11yProps('Email Address', {
+                  errorId: 'forgot-password-error',
+                  invalid: Boolean(errorMessage),
+                  required: true,
+                })}
               />
             </View>
 
             {errorMessage ? (
               <View style={styles.errorContainer}>
                 <Ionicons name="alert-circle" size={20} color="#c62828" style={styles.errorIcon} />
-                <Text style={styles.errorText}>{errorMessage}</Text>
+                <Text style={styles.errorText} {...fieldErrorProps('forgot-password-error')}>
+                  {errorMessage}
+                </Text>
               </View>
             ) : null}
 
@@ -106,10 +121,12 @@ const ForgotPasswordScreen = () => {
               style={[styles.sendButton, loading && styles.sendButtonDisabled]}
               onPress={handleSendReset}
               disabled={loading}
+              accessibilityRole="button"
+              aria-busy={loading}
             >
               {loading ? (
                 <View style={styles.loadingContainer}>
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator color="white" accessibilityLabel="Sending" />
                   <Text style={[styles.sendButtonText, { marginLeft: 8 }]}>Sending...</Text>
                 </View>
               ) : (
@@ -117,7 +134,7 @@ const ForgotPasswordScreen = () => {
               )}
             </Pressable>
 
-            <TouchableOpacity style={styles.backToLogin} onPress={handleBackToLogin}>
+            <TouchableOpacity style={styles.backToLogin} onPress={handleBackToLogin} accessibilityRole="link">
               <Text style={styles.backToLoginText}>Back to Login</Text>
             </TouchableOpacity>
           </View>
@@ -126,11 +143,11 @@ const ForgotPasswordScreen = () => {
             <View style={styles.successIconContainer}>
               <Ionicons name="checkmark-circle" size={64} color={theme.colors.success} />
             </View>
-            <Text style={styles.successTitle}>Check Your Email</Text>
-            <Text style={styles.successText}>
+            <Heading level={2} style={styles.successTitle}>Check Your Email</Heading>
+            <Text style={styles.successText} role="status">
               We've sent a password reset link to {email}. Click the link to reset your password.
             </Text>
-            <TouchableOpacity style={styles.backButton2} onPress={handleBackToLogin}>
+            <TouchableOpacity style={styles.backButton2} onPress={handleBackToLogin} accessibilityRole="button">
               <Text style={styles.backButtonText}>Back to Login</Text>
             </TouchableOpacity>
           </View>
@@ -198,7 +215,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: theme.borderRadius.md,
     padding: theme.spacing.md,
     fontSize: theme.fontSize.base,

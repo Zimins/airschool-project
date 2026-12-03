@@ -20,6 +20,10 @@ import { useAuth } from '../context/AuthContext';
 import StudyPostCard from '../components/StudyPostCard';
 import StudyDisclaimer from '../components/StudyDisclaimer';
 import { STUDY_CATEGORIES, StudyMaterialService, StudyPost } from '../services/StudyMaterialService';
+import { Heading, StatusMessage, pressedProps } from '../components/a11y';
+
+// theme.colors.secondary (#f59e0b) is too light behind white text; amber 700 keeps 5:1.
+const ACCENT = '#b45309';
 
 type NavigationProp = NativeStackNavigationProp<RootStackParamList, 'StudyBoard'>;
 
@@ -101,7 +105,7 @@ const StudyBoardScreen = () => {
               style={[styles.categoryButton, active && styles.categoryButtonActive]}
               onPress={() => setSelectedCategory(category)}
               accessibilityRole="button"
-              aria-selected={active}
+              {...pressedProps(active)}
             >
               <Text style={[styles.categoryText, active && styles.categoryTextActive]}>{category}</Text>
             </TouchableOpacity>
@@ -115,7 +119,7 @@ const StudyBoardScreen = () => {
     if (loading) {
       return (
         <View style={styles.statusContainer}>
-          <ActivityIndicator size="large" color={theme.colors.secondary} />
+          <ActivityIndicator size="large" color={ACCENT} accessibilityLabel="Loading study materials" />
           <Text style={styles.statusText}>Loading study materials...</Text>
         </View>
       );
@@ -124,7 +128,9 @@ const StudyBoardScreen = () => {
       return (
         <View style={styles.statusContainer}>
           <Ionicons name="cloud-offline-outline" size={48} color={theme.colors.textSecondary} />
-          <Text style={styles.statusText}>We couldn't load study materials. Please try again.</Text>
+          <Text style={styles.statusText} role="alert">
+            We couldn't load study materials. Please try again.
+          </Text>
           <TouchableOpacity style={styles.retryButton} onPress={loadPosts} accessibilityRole="button">
             <Text style={styles.retryButtonText}>Try Again</Text>
           </TouchableOpacity>
@@ -140,7 +146,7 @@ const StudyBoardScreen = () => {
   };
 
   return (
-    <View style={styles.container}>
+    <View role="main" style={styles.container}>
       <View style={styles.header}>
         <TouchableOpacity
           onPress={() => (navigation.canGoBack() ? navigation.goBack() : navigation.navigate('Home'))}
@@ -150,9 +156,9 @@ const StudyBoardScreen = () => {
         >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.headerTitle} role="heading" aria-level={1}>
+        <Heading level={1} style={styles.headerTitle}>
           Study Materials
-        </Text>
+        </Heading>
         <TouchableOpacity
           style={styles.communityButton}
           onPress={() => navigation.navigate('CommunityBoard')}
@@ -177,6 +183,14 @@ const StudyBoardScreen = () => {
         style={styles.list}
         contentContainerStyle={styles.listContent}
         showsVerticalScrollIndicator={false}
+      />
+
+      <StatusMessage
+        message={
+          loading || failed
+            ? ''
+            : `${filteredPosts.length} ${filteredPosts.length === 1 ? 'post' : 'posts'} found`
+        }
       />
 
       {isAdmin && (
@@ -220,7 +234,8 @@ const styles = StyleSheet.create({
   communityButton: {
     paddingHorizontal: theme.spacing.md,
     paddingVertical: theme.spacing.sm,
-    backgroundColor: theme.colors.primaryLight,
+    // Light tint so the indigo label keeps 4.5:1 contrast.
+    backgroundColor: '#eef2ff',
     borderRadius: theme.borderRadius.md,
   },
   communityText: {
@@ -274,8 +289,8 @@ const styles = StyleSheet.create({
     alignItems: 'center',
   },
   categoryButtonActive: {
-    backgroundColor: theme.colors.secondary,
-    borderColor: theme.colors.secondary,
+    backgroundColor: ACCENT,
+    borderColor: ACCENT,
   },
   categoryText: {
     fontSize: theme.fontSize.sm,
@@ -317,7 +332,7 @@ const styles = StyleSheet.create({
     width: 56,
     height: 56,
     borderRadius: 28,
-    backgroundColor: theme.colors.secondary,
+    backgroundColor: ACCENT,
     justifyContent: 'center',
     alignItems: 'center',
     ...theme.shadow.lg,
