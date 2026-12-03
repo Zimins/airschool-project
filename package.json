@@ -13,7 +13,8 @@
     "test": "jest",
     "test:watch": "jest --watch",
     "test:coverage": "jest --coverage",
-    "test:auth": "jest --testPathPattern=auth"
+    "test:auth": "jest --testPathPattern=auth",
+    "test:a11y": "playwright test -c playwright.a11y.config.ts"
   },
   "dependencies": {
     "@expo/metro-runtime": "~5.0.4",
