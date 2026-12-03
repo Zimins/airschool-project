@@ -1,5 +1,6 @@
 import React, { forwardRef, useEffect, useImperativeHandle, useRef } from 'react';
 import { CrepeBuilder } from '@milkdown/crepe/builder';
+import { editorViewOptionsCtx } from '@milkdown/kit/core';
 import { blockEdit } from '@milkdown/crepe/feature/block-edit';
 import { imageBlock } from '@milkdown/crepe/feature/image-block';
 import { linkTooltip } from '@milkdown/crepe/feature/link-tooltip';
@@ -88,6 +89,15 @@ const StudyRichEditor = forwardRef<StudyRichEditorHandle, StudyRichEditorProps>(
         blockOnUpload: upload,
         blockCaptionPlaceholderText: 'Write image caption',
       });
+
+    // Milkdown gives the editable area role="textbox" but no name; screen
+    // readers announce it as "Post body, edit text, multi-line".
+    editor.editor.config((ctx) => {
+      ctx.update(editorViewOptionsCtx, (options) => ({
+        ...options,
+        attributes: { 'aria-label': 'Post body', 'aria-multiline': 'true' },
+      }));
+    });
 
     editor.on((listener) => {
       listener.markdownUpdated((_ctx, markdown, previous) => {

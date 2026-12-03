@@ -17,6 +17,8 @@ import { theme } from '../../styles/theme';
 import { supabase } from '../../lib/supabase';
 import { confirmDelete, deleteAccessibilityLabel } from '../../utils/confirmDelete';
 import { stripMarkdown } from '../../utils/markdown';
+import { markdownRules } from '../../styles/markdown';
+import { Heading, VisuallyHidden, dialogProps, pressedProps } from '../../components/a11y';
 
 interface CommunityPost {
   id: string;
@@ -118,7 +120,7 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton}>
+        <TouchableOpacity onPress={onBack} style={styles.backButton} accessibilityRole="button">
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
           <Text style={styles.backText}>Back to Dashboard</Text>
         </TouchableOpacity>
@@ -126,8 +128,10 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
 
       <View style={styles.content}>
         <View style={styles.topBar}>
-          <Text style={styles.title}>Community Posts Management</Text>
-          <TouchableOpacity style={styles.refreshButton} onPress={fetchPosts}>
+          <Heading level={1} style={styles.title}>
+            Community Posts Management
+          </Heading>
+          <TouchableOpacity style={styles.refreshButton} onPress={fetchPosts} accessibilityRole="button">
             <Ionicons name="refresh" size={20} color={theme.colors.primary} />
             <Text style={styles.refreshText}>Refresh</Text>
           </TouchableOpacity>
@@ -141,6 +145,7 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
             value={searchQuery}
             onChangeText={setSearchQuery}
             placeholderTextColor={theme.colors.textSecondary}
+            accessibilityLabel="Search posts"
           />
         </View>
 
@@ -157,6 +162,8 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
                 selectedCategory === category && styles.categoryChipActive,
               ]}
               onPress={() => setSelectedCategory(category)}
+              accessibilityRole="button"
+              {...pressedProps(selectedCategory === category)}
             >
               <Text
                 style={[
@@ -172,12 +179,12 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
 
         {loading ? (
           <View style={styles.loadingContainer}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading posts" />
             <Text style={styles.loadingText}>Loading posts...</Text>
           </View>
         ) : (
           <ScrollView style={styles.list}>
-            <Text style={styles.countText}>
+            <Text style={styles.countText} role="status">
               {filteredPosts.length} post{filteredPosts.length !== 1 ? 's' : ''} found
             </Text>
             {filteredPosts.map((post) => (
@@ -190,7 +197,9 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
                     {new Date(post.created_at).toLocaleDateString()}
                   </Text>
                 </View>
-                <Text style={styles.postTitle}>{post.title}</Text>
+                <Heading level={2} style={styles.postTitle}>
+                  {post.title}
+                </Heading>
                 <Text style={styles.authorText}>by {post.author_name}</Text>
                 <Text style={styles.postContent} numberOfLines={2}>
                   {stripMarkdown(post.content)}
@@ -198,17 +207,25 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
                 <View style={styles.statsRow}>
                   <View style={styles.stat}>
                     <Ionicons name="heart-outline" size={16} color={theme.colors.textSecondary} />
-                    <Text style={styles.statText}>{post.likes}</Text>
+                    <Text style={styles.statText}>
+                      {post.likes}
+                      <VisuallyHidden> likes</VisuallyHidden>
+                    </Text>
                   </View>
                   <View style={styles.stat}>
                     <Ionicons name="eye-outline" size={16} color={theme.colors.textSecondary} />
-                    <Text style={styles.statText}>{post.views}</Text>
+                    <Text style={styles.statText}>
+                      {post.views}
+                      <VisuallyHidden> views</VisuallyHidden>
+                    </Text>
                   </View>
                 </View>
                 <View style={styles.cardActions}>
                   <TouchableOpacity
                     style={styles.viewButton}
                     onPress={() => handleViewDetails(post)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`View ${post.title}`}
                   >
                     <Ionicons name="eye" size={18} color={theme.colors.primary} />
                     <Text style={styles.viewButtonText}>View</Text>
@@ -219,7 +236,7 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
                     accessibilityRole="button"
                     accessibilityLabel={deleteAccessibilityLabel(post.title)}
                   >
-                    <Ionicons name="trash" size={18} color="#ef4444" />
+                    <Ionicons name="trash" size={18} color="#b91c1c" />
                     <Text style={styles.deleteButtonText}>Delete</Text>
                   </TouchableOpacity>
                 </View>
@@ -235,12 +252,19 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
         animationType="slide"
         transparent={true}
         onRequestClose={() => setShowDetailModal(false)}
+        {...dialogProps({ labelledBy: 'post-details-title' })}
       >
         <View style={styles.modalOverlay}>
           <View style={styles.modalContent}>
             <View style={styles.modalHeader}>
-              <Text style={styles.modalTitle}>Post Details</Text>
-              <TouchableOpacity onPress={() => setShowDetailModal(false)}>
+              <Heading level={2} style={styles.modalTitle} nativeID="post-details-title">
+                Post Details
+              </Heading>
+              <TouchableOpacity
+                onPress={() => setShowDetailModal(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close"
+              >
                 <Ionicons name="close" size={24} color={theme.colors.text} />
               </TouchableOpacity>
             </View>
@@ -267,7 +291,7 @@ const CommunityPostsManagementScreen: React.FC<CommunityPostsManagementScreenPro
                   </View>
                   <View style={styles.detailSection}>
                     <Text style={styles.detailLabel}>Content</Text>
-                    <Markdown>{selectedPost.content}</Markdown>
+                    <Markdown rules={markdownRules}>{selectedPost.content}</Markdown>
                   </View>
                   <View style={styles.statsRow}>
                     <View style={styles.stat}>
@@ -328,7 +352,7 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     padding: 8,
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: '#eef2ff',
     borderRadius: 8,
   },
   refreshText: {
@@ -410,7 +434,7 @@ const styles = StyleSheet.create({
     marginBottom: 8,
   },
   categoryBadge: {
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: '#eef2ff',
     paddingHorizontal: 12,
     paddingVertical: 4,
     borderRadius: 12,
@@ -468,7 +492,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
     padding: 10,
-    backgroundColor: theme.colors.primaryLight,
+    backgroundColor: '#eef2ff',
     borderRadius: 8,
     gap: 4,
   },
@@ -487,7 +511,7 @@ const styles = StyleSheet.create({
     gap: 4,
   },
   deleteButtonText: {
-    color: '#ef4444',
+    color: '#b91c1c',
     fontWeight: '600',
   },
   modalOverlay: {

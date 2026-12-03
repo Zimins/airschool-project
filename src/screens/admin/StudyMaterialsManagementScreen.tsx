@@ -10,6 +10,7 @@ import {
   ActivityIndicator,
   Platform,
   Modal,
+  Pressable,
   useWindowDimensions,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
@@ -21,6 +22,7 @@ import { RootStackParamList } from '../../navigation/AppNavigator';
 import { confirmDelete, deleteAccessibilityLabel } from '../../utils/confirmDelete';
 import { useAuth } from '../../context/AuthContext';
 import UploadRightsCheckbox from '../../components/UploadRightsCheckbox';
+import { Heading, activateOnSpace, dialogProps, fieldA11yProps, pressedProps } from '../../components/a11y';
 import StudyDisclaimer from '../../components/StudyDisclaimer';
 import { CategoryBadge, StudyCover } from '../../components/StudyPostCard';
 import { requestMediaLibraryPermission } from '../../services/ImageUploadService';
@@ -337,12 +339,13 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
             style={[styles.coverButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
             onPress={handlePickCover}
             disabled={!rightsConfirmed || busy}
+            aria-disabled={!rightsConfirmed || busy}
             accessibilityRole="button"
             accessibilityHint={rightsConfirmed ? undefined : 'Confirm your rights at the bottom first'}
             testID="study-form-upload-cover"
           >
             {uploading ? (
-              <ActivityIndicator size="small" color={theme.colors.text} />
+              <ActivityIndicator size="small" color={theme.colors.text} accessibilityLabel="Uploading" />
             ) : (
               <Ionicons name="image-outline" size={16} color={theme.colors.text} />
             )}
@@ -353,6 +356,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
               style={[styles.coverButton, busy && styles.buttonDisabled]}
               onPress={() => updateDraft({ cover_image_url: null })}
               disabled={busy}
+              aria-disabled={busy}
               accessibilityRole="button"
               accessibilityLabel="Remove cover"
             >
@@ -374,10 +378,11 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
           onChangeText={handleTitleChange}
           onContentSizeChange={(e) => setTitleHeight(e.nativeEvent.contentSize.height)}
           placeholder="Untitled"
-          placeholderTextColor="#cbd5e1"
+          // Large text: 3:1 is enough for the placeholder (WCAG 1.4.3).
+          placeholderTextColor="#7c8aa0"
           multiline
           maxLength={STUDY_POST_LIMITS.title}
-          accessibilityLabel="Title"
+          accessibilityLabel="Post title"
           testID="study-form-title"
         />
         <View style={styles.authorRow}>
@@ -387,14 +392,18 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
             value={draft.author}
             onChangeText={(author) => updateDraft({ author })}
             placeholder="Author name"
-            placeholderTextColor="#94a3b8"
+            placeholderTextColor="#64748b"
             maxLength={STUDY_POST_LIMITS.author}
-            accessibilityLabel="Author"
+            accessibilityLabel="Author name"
             testID="study-form-author"
           />
         </View>
         <View style={styles.divider} />
-        <Suspense fallback={<ActivityIndicator color={theme.colors.primary} style={styles.editorLoading} />}>
+        <Suspense
+          fallback={
+            <ActivityIndicator color={theme.colors.primary} style={styles.editorLoading} accessibilityLabel="Loading editor" />
+          }
+        >
           <StudyRichEditor
             key={editorKey}
             ref={editorRef}
@@ -412,23 +421,33 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   /** URL, category and summary: things readers see outside the post body. */
   const renderSettings = () => (
     <View style={[styles.settings, wideEditor && styles.settingsWide]}>
-      <Text style={styles.settingsTitle}>Post settings</Text>
+      <Heading level={3} style={styles.settingsTitle}>
+        Post settings
+      </Heading>
 
       <View style={styles.formGroup}>
-        <Text style={styles.label}>Category</Text>
-        <View style={styles.categoryGrid}>
+        <Text style={styles.label} nativeID="study-form-category-label">
+          Category
+        </Text>
+        <View style={styles.categoryGrid} role="radiogroup" aria-labelledby="study-form-category-label">
           {STUDY_CATEGORIES.map((category) => {
             const active = draft.category === category;
+            const select = () => updateDraft({ category });
             return (
-              <TouchableOpacity
+              <Pressable
                 key={category}
-                style={[styles.categoryButton, active && styles.categoryButtonActive]}
-                onPress={() => updateDraft({ category })}
-                accessibilityRole="radio"
+                style={({ pressed }) => [
+                  styles.categoryButton,
+                  active && styles.categoryButtonActive,
+                  pressed && styles.pressed,
+                ]}
+                onPress={select}
+                role="radio"
                 aria-checked={active}
+                {...activateOnSpace(select)}
               >
                 <Text style={[styles.categoryButtonText, active && styles.categoryButtonTextActive]}>{category}</Text>
-              </TouchableOpacity>
+              </Pressable>
             );
           })}
         </View>
@@ -447,14 +466,15 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
             }}
             onBlur={() => draft.slug.trim() && updateDraft({ slug: slugifyStudyTitle(draft.slug) })}
             placeholder="from-the-title"
+            placeholderTextColor={theme.colors.textSecondary}
             autoCapitalize="none"
             autoCorrect={false}
             maxLength={STUDY_POST_LIMITS.slug}
-            accessibilityLabel="URL slug"
+            {...fieldA11yProps('URL', { describedBy: 'study-form-slug-help' })}
             testID="study-form-slug"
           />
         </View>
-        <Text style={styles.helperText}>
+        <Text style={styles.helperText} nativeID="study-form-slug-help">
           {slugPreview ? `Shareable link: ${studyPostPath(slugPreview)}. ` : ''}
           {editing ? 'Changing it breaks links that were already shared.' : 'Follows the title until you edit it.'}
         </Text>
@@ -467,19 +487,22 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
           value={draft.summary}
           onChangeText={(summary) => updateDraft({ summary })}
           placeholder="One or two sentences for the list. If empty, the start of the post is used."
+          placeholderTextColor={theme.colors.textSecondary}
           multiline
           textAlignVertical="top"
           maxLength={STUDY_POST_LIMITS.summary}
-          accessibilityLabel="Summary"
+          {...fieldA11yProps('Summary', { describedBy: 'study-form-summary-count' })}
           testID="study-form-summary"
         />
-        <Text style={styles.helperText}>
+        <Text style={styles.helperText} nativeID="study-form-summary-count">
           {draft.summary.length} / {STUDY_POST_LIMITS.summary} characters
         </Text>
       </View>
 
       <View style={styles.tips}>
-        <Text style={styles.tipsTitle}>Writing tips</Text>
+        <Heading level={3} style={styles.tipsTitle}>
+          Writing tips
+        </Heading>
         <Text style={styles.tipsText}>Type / for headings, lists, quotes, code, dividers and images.</Text>
         <Text style={styles.tipsText}>Select text to make it bold, italic or a link.</Text>
         <Text style={styles.tipsText}>Drag the handle left of a block to move it.</Text>
@@ -488,11 +511,19 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   );
 
   const renderForm = () => (
-    <Modal visible={showForm} animationType="slide" transparent onRequestClose={handleRequestClose}>
+    <Modal
+      visible={showForm}
+      animationType="slide"
+      transparent
+      onRequestClose={handleRequestClose}
+      {...dialogProps({ labelledBy: 'study-form-dialog-title' })}
+    >
       <View style={styles.formOverlay}>
         <View style={[styles.formModal, wideEditor && styles.formModalWide]}>
           <View style={styles.formHeader}>
-            <Text style={styles.formTitle}>{editing ? 'Edit Post' : 'New Post'}</Text>
+            <Heading level={2} style={styles.formTitle} nativeID="study-form-dialog-title">
+              {editing ? 'Edit Post' : 'New Post'}
+            </Heading>
             <TouchableOpacity onPress={requestClose} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color={theme.colors.text} />
             </TouchableOpacity>
@@ -516,7 +547,9 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
             <View style={styles.footerRights}>
               <UploadRightsCheckbox checked={rightsConfirmed} onChange={setRightsConfirmed} disabled={busy} />
               {!rightsConfirmed && (
-                <Text style={styles.helperText}>Required before you upload an image or publish.</Text>
+                <Text style={styles.helperText} nativeID="study-form-rights-help">
+                  Required before you upload an image or publish.
+                </Text>
               )}
             </View>
             <View style={styles.formActions}>
@@ -532,11 +565,14 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
                 style={[styles.submitButton, (!rightsConfirmed || busy) && styles.buttonDisabled]}
                 onPress={handleSubmit}
                 disabled={!rightsConfirmed || busy}
+                aria-disabled={!rightsConfirmed || busy}
                 accessibilityRole="button"
+                accessibilityLabel={editing ? 'Update' : 'Publish'}
+                {...(rightsConfirmed ? {} : ({ 'aria-describedby': 'study-form-rights-help' } as {}))}
                 testID="study-form-submit"
               >
                 {saving ? (
-                  <ActivityIndicator size="small" color="white" />
+                  <ActivityIndicator size="small" color="white" aria-hidden />
                 ) : (
                   <Text style={styles.submitButtonText}>{editing ? 'Update' : 'Publish'}</Text>
                 )}
@@ -551,10 +587,17 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton} accessibilityLabel="Back to dashboard">
+        <TouchableOpacity
+          onPress={onBack}
+          style={styles.backButton}
+          accessibilityRole="button"
+          accessibilityLabel="Back to dashboard"
+        >
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
         </TouchableOpacity>
-        <Text style={styles.title}>Study Materials</Text>
+        <Heading level={1} style={styles.title}>
+          Study Materials
+        </Heading>
         <TouchableOpacity
           onPress={() => openForm(null)}
           style={styles.newPostButton}
@@ -572,6 +615,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
           <TextInput
             style={styles.searchInput}
             placeholder="Search posts..."
+            placeholderTextColor={theme.colors.textSecondary}
             value={searchQuery}
             onChangeText={setSearchQuery}
             accessibilityLabel="Search posts"
@@ -584,6 +628,8 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
               key={category}
               style={[styles.categoryChip, selectedCategory === category && styles.categoryChipActive]}
               onPress={() => setSelectedCategory(category)}
+              accessibilityRole="button"
+              {...pressedProps(selectedCategory === category)}
             >
               <Text style={[styles.categoryChipText, selectedCategory === category && styles.categoryChipTextActive]}>
                 {category}
@@ -597,7 +643,12 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
 
       <ScrollView style={styles.content}>
         {loading ? (
-          <ActivityIndicator size="large" color={theme.colors.primary} style={{ marginTop: 50 }} />
+          <ActivityIndicator
+            size="large"
+            color={theme.colors.primary}
+            style={{ marginTop: 50 }}
+            accessibilityLabel="Loading study materials"
+          />
         ) : filteredPosts.length === 0 ? (
           <View style={styles.emptyState}>
             <Ionicons name="document-text-outline" size={64} color={theme.colors.textSecondary} />
@@ -636,13 +687,13 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
                       accessibilityRole="button"
                       accessibilityLabel={deleteAccessibilityLabel(post.title)}
                     >
-                      <Ionicons name="trash" size={20} color="#ef4444" />
+                      <Ionicons name="trash" size={20} color={theme.colors.error} />
                     </TouchableOpacity>
                   </View>
                 </View>
-                <Text style={styles.postTitle} numberOfLines={2}>
+                <Heading level={2} style={styles.postTitle} numberOfLines={2}>
                   {post.title}
-                </Text>
+                </Heading>
                 <Text style={styles.postMeta} numberOfLines={1}>
                   {studyPostPath(post.slug)} · By {post.author} · {formatStudyDate(post.created_at)}
                 </Text>
@@ -914,7 +965,8 @@ const styles = StyleSheet.create({
     lineHeight: 40,
     padding: 0,
     marginBottom: theme.spacing.xs,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none', resize: 'none' } as object) : {}),
+    // The keyboard focus ring comes from the global :focus-visible style.
+    ...(Platform.OS === 'web' ? ({ resize: 'none' } as object) : {}),
   },
   authorRow: {
     flexDirection: 'row',
@@ -930,7 +982,6 @@ const styles = StyleSheet.create({
     fontSize: theme.fontSize.sm,
     color: theme.colors.textSecondary,
     padding: 0,
-    ...(Platform.OS === 'web' ? ({ outlineStyle: 'none' } as object) : {}),
   },
   divider: {
     height: 1,
@@ -981,7 +1032,7 @@ const styles = StyleSheet.create({
   },
   input: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: 8,
     padding: 10,
     fontSize: 14,
@@ -1015,6 +1066,9 @@ const styles = StyleSheet.create({
     backgroundColor: '#f5f5f5',
     borderWidth: 1,
     borderColor: theme.colors.border,
+  },
+  pressed: {
+    opacity: 0.7,
   },
   categoryButtonActive: {
     backgroundColor: theme.colors.primary,

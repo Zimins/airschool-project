@@ -9,8 +9,10 @@
   --crepe-color-surface: #ffffff;
   --crepe-color-surface-low: #f8fafc;
   --crepe-color-on-surface: #0f172a;
-  --crepe-color-on-surface-variant: #64748b;
-  --crepe-color-outline: #94a3b8;
+  /* Text and icon colors keep WCAG 2.1 AA contrast on white and on the hover
+     background (4.5:1 for text, 3:1 for icons). */
+  --crepe-color-on-surface-variant: #475569;
+  --crepe-color-outline: #64748b;
   --crepe-color-primary: #4f46e5;
   --crepe-color-secondary: #e0e7ff;
   --crepe-color-on-secondary: #312e81;
@@ -31,7 +33,7 @@
   padding: 0 0 24px;
   min-height: 320px;
   line-height: 24px;
-  outline: none;
+  /* No outline override: the app-wide :focus-visible ring shows keyboard focus. */
 }
 
 .study-rich-editor .milkdown .ProseMirror p {
@@ -58,7 +60,7 @@
 }
 
 .study-rich-editor .milkdown .ProseMirror a {
-  color: #6366f1;
+  color: #4f46e5;
 }
 
 .study-rich-editor .milkdown .ProseMirror code {
@@ -105,5 +107,11 @@
 
 /* Placeholder on the empty line the cursor is on, Notion style. */
 .study-rich-editor .milkdown .ProseMirror .crepe-placeholder::before {
-  color: #94a3b8;
+  color: #64748b;
+}
+
+/* "Paste link…" hint in an empty image block (Milkdown's default is 40% opacity). */
+.study-rich-editor .milkdown .milkdown-image-block .image-edit .link-importer .placeholder,
+.study-rich-editor .milkdown .milkdown-image-inline .empty-image-inline .link-importer .placeholder {
+  color: #64748b;
 }

@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useState } from 'react';
 import {
   ActivityIndicator,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -22,6 +23,7 @@ import {
   groupReports,
   reportService,
 } from '../../services/ReportService';
+import { Heading, activateOnSpace } from '../../components/a11y';
 
 interface ReportsManagementScreenProps {
   onBack: () => void;
@@ -138,13 +140,15 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
               <Text style={styles.statusBadgeText}>{STATUS_LABELS[group.status]}</Text>
             </View>
           </View>
-          <Text style={styles.countBadge} accessibilityLabel={`${group.reports.length} reports`}>
+          <Text style={styles.countBadge}>
             <Ionicons name="flag" size={14} color={theme.colors.error} /> {group.reports.length}{' '}
             report{group.reports.length === 1 ? '' : 's'}
           </Text>
         </View>
 
-        <Text style={styles.targetTitle}>{snap.title?.trim() || '(no title)'}</Text>
+        <Heading level={2} style={styles.targetTitle}>
+          {snap.title?.trim() || '(no title)'}
+        </Heading>
         <Text style={styles.metaText}>
           by {snap.author_name || 'Unknown'}
           {snap.rating ? ` · Rating ${snap.rating}/5` : ''}
@@ -179,7 +183,7 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
           onPress={() => setExpanded((prev) => ({ ...prev, [group.key]: !prev[group.key] }))}
           style={styles.toggle}
           accessibilityRole="button"
-          accessibilityState={{ expanded: !!showReports }}
+          aria-expanded={!!showReports}
         >
           <Ionicons name={showReports ? 'chevron-up' : 'chevron-down'} size={16} color={theme.colors.primary} />
           <Text style={styles.toggleText}>{showReports ? 'Hide reports' : 'Show reports'}</Text>
@@ -212,7 +216,9 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
                 style={[styles.actionButton, styles.dismissButton, busy && styles.disabled]}
                 onPress={() => resolve(group, 'dismiss')}
                 disabled={busy}
+                aria-disabled={busy}
                 accessibilityRole="button"
+                accessibilityLabel={`Dismiss reports on ${snap.title?.trim() || 'this item'}`}
               >
                 <Ionicons name="checkmark-done-outline" size={18} color={theme.colors.text} />
                 <Text style={styles.dismissText}>Dismiss</Text>
@@ -221,10 +227,12 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
                 style={[styles.actionButton, styles.removeButton, busy && styles.disabled]}
                 onPress={() => confirmRemove(group)}
                 disabled={busy}
+                aria-disabled={busy}
                 accessibilityRole="button"
+                accessibilityLabel={`Delete ${REPORT_TARGET_LABELS[group.target.type].toLowerCase()}`}
               >
                 {busy ? (
-                  <ActivityIndicator color="white" />
+                  <ActivityIndicator color="white" aria-hidden />
                 ) : (
                   <>
                     <Ionicons name="trash-outline" size={18} color="white" />
@@ -244,7 +252,7 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
   return (
     <View style={styles.container}>
       <View style={styles.header}>
-        <TouchableOpacity onPress={onBack} style={styles.backButton}>
+        <TouchableOpacity onPress={onBack} style={styles.backButton} accessibilityRole="button">
           <Ionicons name="arrow-back" size={24} color={theme.colors.text} />
           <Text style={styles.backText}>Back to Dashboard</Text>
         </TouchableOpacity>
@@ -252,8 +260,10 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
 
       <View style={styles.content}>
         <View style={styles.topBar}>
-          <Text style={styles.title}>Reports</Text>
-          <TouchableOpacity style={styles.refreshButton} onPress={() => load(filter)}>
+          <Heading level={1} style={styles.title}>
+            Reports
+          </Heading>
+          <TouchableOpacity style={styles.refreshButton} onPress={() => load(filter)} accessibilityRole="button">
             <Ionicons name="refresh" size={20} color={theme.colors.primary} />
             <Text style={styles.refreshText}>Refresh</Text>
           </TouchableOpacity>
@@ -263,40 +273,49 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
           with files it linked to that its author uploaded. Dismissing keeps it visible.
         </Text>
 
-        <View style={styles.tabs} accessibilityRole="tablist">
-          {(['open', 'resolved'] as Filter[]).map((f) => (
-            <TouchableOpacity
-              key={f}
-              style={[styles.tab, filter === f && styles.tabActive]}
-              onPress={() => {
-                setFilter(f);
-                setNotice(null);
-              }}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: filter === f }}
-            >
-              <Text style={[styles.tabText, filter === f && styles.tabTextActive]}>
-                {f === 'open' ? 'Open' : 'Resolved'}
-              </Text>
-            </TouchableOpacity>
-          ))}
+        <View style={styles.tabs} role="tablist">
+          {(['open', 'resolved'] as Filter[]).map((f) => {
+            const select = () => {
+              setFilter(f);
+              setNotice(null);
+            };
+            return (
+              <Pressable
+                key={f}
+                style={({ pressed }) => [styles.tab, filter === f && styles.tabActive, pressed && styles.pressed]}
+                onPress={select}
+                role="tab"
+                aria-selected={filter === f}
+                {...activateOnSpace(select)}
+              >
+                <Text style={[styles.tabText, filter === f && styles.tabTextActive]}>
+                  {f === 'open' ? 'Open' : 'Resolved'}
+                </Text>
+              </Pressable>
+            );
+          })}
         </View>
 
-        {notice && (
-          <View style={[styles.notice, noticeStyle[notice.kind]]} accessibilityLiveRegion="polite">
-            <Text style={styles.noticeText} accessibilityRole={notice.kind === 'error' ? 'alert' : undefined}>
-              {notice.text}
-            </Text>
-          </View>
-        )}
+        {/* Always mounted so screen readers announce the result of an action. */}
+        <View aria-live="polite">
+          {notice && (
+            <View style={[styles.notice, noticeStyle[notice.kind]]}>
+              <Text style={styles.noticeText} role={notice.kind === 'error' ? 'alert' : undefined}>
+                {notice.text}
+              </Text>
+            </View>
+          )}
+        </View>
 
         {loading ? (
           <View style={styles.center}>
-            <ActivityIndicator size="large" color={theme.colors.primary} />
+            <ActivityIndicator size="large" color={theme.colors.primary} accessibilityLabel="Loading reports" />
           </View>
         ) : loadError ? (
           <View style={styles.center}>
-            <Text style={styles.errorText}>{loadError}</Text>
+            <Text style={styles.errorText} role="alert">
+              {loadError}
+            </Text>
           </View>
         ) : groups.length === 0 ? (
           <View style={styles.center}>
@@ -305,7 +324,7 @@ const ReportsManagementScreen: React.FC<ReportsManagementScreenProps> = ({ onBac
           </View>
         ) : (
           <ScrollView style={styles.list}>
-            <Text style={styles.countText}>
+            <Text style={styles.countText} role="status">
               {groups.length} item{groups.length === 1 ? '' : 's'} ·{' '}
               {groups.reduce((n, g) => n + g.reports.length, 0)} report(s)
             </Text>
@@ -557,7 +576,7 @@ const styles = StyleSheet.create({
   },
   noteInput: {
     borderWidth: 1,
-    borderColor: theme.colors.border,
+    borderColor: theme.colors.inputBorder,
     borderRadius: 8,
     padding: 10,
     marginTop: 12,
@@ -599,6 +618,9 @@ const styles = StyleSheet.create({
   },
   disabled: {
     opacity: 0.6,
+  },
+  pressed: {
+    opacity: 0.7,
   },
 });
 
