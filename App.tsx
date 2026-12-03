@@ -9,7 +9,8 @@ import { AppSettingsProvider } from './src/context/AppSettingsContext';
 import AppNavigator from './src/navigation/AppNavigator';
 import { RootStackParamList } from './src/navigation/AppNavigator';
 import { linkingScreens } from './src/navigation/linking';
-import { formatDocumentTitle, installWebAccessibility } from './src/utils/webAccessibility';
+import { formatDocumentTitle } from './src/navigation/documentTitle';
+import { installWebAccessibility } from './src/utils/webAccessibility';
 
 // Focus ring, <html lang>, decorative icons (WCAG 2.1 AA). Must run before the first render.
 installWebAccessibility();

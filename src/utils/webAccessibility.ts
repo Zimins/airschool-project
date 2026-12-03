@@ -5,22 +5,6 @@
 import { Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 
-export const APP_TITLE = 'Preflightnet';
-
-/**
- * Page title for each route (React Navigation sets document.title on the web).
- * Screens with their own subject set `navigation.setOptions({ title })`, e.g.
- * the school name on a school page.
- */
-export function formatDocumentTitle(
-  options: Record<string, any> | undefined,
-  route: { name: string } | undefined,
-): string {
-  if (!route || route.name === 'Home') return `${APP_TITLE}: Find a flight school`;
-  const title = options?.title ?? route.name;
-  return `${title} | ${APP_TITLE}`;
-}
-
 /**
  * A focus ring that is visible on any background: a white inner ring and a
  * dark outer ring (WCAG 2.4.7 Focus Visible, 1.4.11 Non-text Contrast).

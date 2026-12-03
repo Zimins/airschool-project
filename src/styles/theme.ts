@@ -12,7 +12,8 @@ export const theme = {
     white: '#ffffff',        // Pure White
     text: '#0f172a',         // Near Black
     textSecondary: '#475569', // Slate Gray (7.6:1 on white)
-    border: '#e2e8f0',       // Light border
+    border: '#e2e8f0',       // Light border (dividers, cards)
+    inputBorder: '#7d8ba1',  // Text field outline: 3:1 on white and light grays (WCAG 1.4.11)
     error: '#dc2626',        // Red (4.8:1 on white)
     success: '#047857',      // Green (5.5:1 on white)
     warning: '#b45309',      // Amber (5.0:1 on white)
