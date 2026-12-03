@@ -78,9 +78,16 @@ export const slugifyStudyTitle = (input: string): string => {
 /** Path of a post's public page (see linking.ts). */
 export const studyPostPath = (slug: string): string => `/study/${slug}`;
 
+/**
+ * Markdown as readers get it. The editor keeps an image's display size in its
+ * alt text ("![1.00](…)"); a bare number is not a useful description, so it is
+ * dropped.
+ */
+export const studyMarkdownForReaders = (markdown: string): string => markdown.replace(/!\[\d+(?:\.\d+)?\]\(/g, '![](');
+
 /** List excerpt: the summary, or the start of the body when there is none. */
 export const studyPostExcerpt = (post: Pick<StudyPost, 'summary' | 'content'>, maxLength = 200): string => {
-  const text = post.summary?.trim() || stripMarkdown(post.content);
+  const text = post.summary?.trim() || stripMarkdown(studyMarkdownForReaders(post.content));
   return text.length > maxLength ? `${text.slice(0, maxLength - 1).trimEnd()}…` : text;
 };
 
@@ -151,6 +158,12 @@ const EXTENSIONS: Record<(typeof STUDY_IMAGE_TYPES)[number], string> = {
   'image/gif': 'gif',
 };
 
+/** Every study-images URL used in a post body (Markdown images and links). */
+export const studyImageUrlsIn = (markdown: string): string[] =>
+  Array.from(
+    new Set(markdown.match(new RegExp(`https?://[^\\s)"'<>]*/storage/v1/object/public/${STUDY_IMAGE_BUCKET}/[^\\s)"'<>]+`, 'g')) ?? []),
+  );
+
 /** Storage path of an object in the study-images bucket, from its public URL. */
 export const studyImagePathFromUrl = (url: string): string | null => {
   const marker = `/storage/v1/object/public/${STUDY_IMAGE_BUCKET}/`;
@@ -220,26 +233,30 @@ export class StudyMaterialService {
     return data[0] as StudyPost;
   }
 
-  /** Delete a post and, best effort, its cover image. */
-  async deletePost(post: Pick<StudyPost, 'id' | 'cover_image_url'>): Promise<void> {
+  /** Delete a post and, best effort, the images it used (cover and body). */
+  async deletePost(post: Pick<StudyPost, 'id' | 'cover_image_url' | 'content'>): Promise<void> {
     const { data, error } = await this.supabase.from('study_materials').delete().eq('id', post.id).select('id');
 
     if (error) throw new Error(describeStudyPostError(error));
     if (!data || data.length === 0) {
       throw new Error('Only admins can delete study materials.');
     }
-    if (post.cover_image_url) {
-      await this.deleteCoverImage(post.cover_image_url);
-    }
+    await this.deleteUnusedImages([post.cover_image_url, ...studyImageUrlsIn(post.content)]);
   }
 
-  /** Upload a cover image and return its public URL. */
+  /** Upload a cover image picked with expo-image-picker and return its public URL. */
   async uploadCoverImage(image: PickedImage): Promise<string> {
-    const response = await fetch(image.uri);
-    const blob = await response.blob();
-    const contentType = (image.mimeType || blob.type || '').toLowerCase();
-    const size = image.fileSize || blob.size;
+    const blob = await (await fetch(image.uri)).blob();
+    return this.uploadImage(blob, image.mimeType || blob.type, image.fileSize || blob.size, 'covers');
+  }
 
+  /** Upload an image added inside the post body (web File) and return its public URL. */
+  async uploadBodyImage(file: File): Promise<string> {
+    return this.uploadImage(file, file.type, file.size, 'images');
+  }
+
+  private async uploadImage(blob: Blob, type: string, size: number, folder: 'covers' | 'images'): Promise<string> {
+    const contentType = (type || '').toLowerCase();
     if (!(STUDY_IMAGE_TYPES as readonly string[]).includes(contentType)) {
       throw new Error('Use a JPEG, PNG, WebP or GIF image.');
     }
@@ -248,7 +265,7 @@ export class StudyMaterialService {
     }
 
     const extension = EXTENSIONS[contentType as (typeof STUDY_IMAGE_TYPES)[number]];
-    const path = `covers/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
+    const path = `${folder}/${Date.now()}-${Math.random().toString(36).slice(2, 10)}.${extension}`;
     const { error } = await this.supabase.storage
       .from(STUDY_IMAGE_BUCKET)
       .upload(path, await blob.arrayBuffer(), { contentType, cacheControl: '31536000', upsert: false });
@@ -263,11 +280,30 @@ export class StudyMaterialService {
     return this.supabase.storage.from(STUDY_IMAGE_BUCKET).getPublicUrl(path).data.publicUrl;
   }
 
-  /** Remove a cover image we uploaded. Images hosted elsewhere are left alone. */
-  async deleteCoverImage(url: string): Promise<void> {
-    const path = studyImagePathFromUrl(url);
-    if (!path) return;
-    const { error } = await this.supabase.storage.from(STUDY_IMAGE_BUCKET).remove([path]);
-    if (error) console.error('Error deleting study cover image:', error);
+  /**
+   * Remove images from the study-images bucket that no post uses any more
+   * (as cover or in its body). Best effort: errors are logged, not thrown.
+   * Images hosted elsewhere are left alone.
+   */
+  async deleteUnusedImages(candidates: (string | null | undefined)[]): Promise<void> {
+    const paths = new Set(
+      candidates.map((url) => (url ? studyImagePathFromUrl(url) : null)).filter((p): p is string => Boolean(p)),
+    );
+    if (paths.size === 0) return;
+    try {
+      const { data, error } = await this.supabase.from('study_materials').select('cover_image_url, content');
+      if (error) throw error;
+      for (const row of (data ?? []) as Pick<StudyPost, 'cover_image_url' | 'content'>[]) {
+        for (const url of [row.cover_image_url, ...studyImageUrlsIn(row.content)]) {
+          const used = url ? studyImagePathFromUrl(url) : null;
+          if (used) paths.delete(used);
+        }
+      }
+      if (paths.size === 0) return;
+      const { error: removeError } = await this.supabase.storage.from(STUDY_IMAGE_BUCKET).remove([...paths]);
+      if (removeError) throw removeError;
+    } catch (error) {
+      console.error('Error deleting unused study images:', error);
+    }
   }
 }

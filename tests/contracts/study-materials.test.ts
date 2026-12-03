@@ -28,6 +28,8 @@ import {
   describeStudyPostError,
   slugifyStudyTitle,
   studyImagePathFromUrl,
+  studyImageUrlsIn,
+  studyMarkdownForReaders,
   studyPostExcerpt,
   studyPostPath,
   validateStudyPostDraft,
@@ -206,6 +208,24 @@ describe('helpers', () => {
     ).toBe('covers/1-abc.png');
     expect(studyImagePathFromUrl('https://example.com/cover.png')).toBeNull();
     expect(studyImagePathFromUrl('https://x.supabase.co/storage/v1/object/public/school-images/a.png')).toBeNull();
+  });
+
+  it('finds the images a post body uses', () => {
+    const body =
+      'Intro\n\n![1.00](https://x.supabase.co/storage/v1/object/public/study-images/images/1-a.png "Wind")\n\n' +
+      '[chart](https://x.supabase.co/storage/v1/object/public/study-images/images/2-b.webp) ' +
+      '![](https://example.com/c.png) ![1.00](https://x.supabase.co/storage/v1/object/public/study-images/images/1-a.png)';
+    expect(studyImageUrlsIn(body)).toEqual([
+      'https://x.supabase.co/storage/v1/object/public/study-images/images/1-a.png',
+      'https://x.supabase.co/storage/v1/object/public/study-images/images/2-b.webp',
+    ]);
+  });
+
+  it('drops the size ratio the editor keeps in image alt text', () => {
+    expect(studyMarkdownForReaders('![1.00](https://a/b.png "Caption") and ![0.5](u) but ![Wind rose](w)')).toBe(
+      '![](https://a/b.png "Caption") and ![](u) but ![Wind rose](w)',
+    );
+    expect(studyPostExcerpt({ summary: null, content: '![1.00](https://a/b.png)\n\nWind first.' })).toBe('Wind first.');
   });
 
   it('explains slug clashes and permission errors', () => {

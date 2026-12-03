@@ -5,51 +5,37 @@ import { theme } from '../styles/theme';
 import { markdownStyles } from '../styles/markdown';
 import StudyDisclaimer from './StudyDisclaimer';
 import { CategoryBadge, StudyCover } from './StudyPostCard';
-import { StudyPost, formatStudyDate } from '../services/StudyMaterialService';
+import { StudyPost, formatStudyDate, studyMarkdownForReaders } from '../services/StudyMaterialService';
 
-export type StudyPostArticleData = Pick<StudyPost, 'title' | 'author' | 'category' | 'content' | 'cover_image_url' | 'created_at'>;
-
-interface StudyPostArticleProps {
-  post: StudyPostArticleData;
-  /**
-   * Rendered inside the admin editor as a live preview: no page heading role
-   * or test IDs (the editor has its own), placeholders for empty fields.
-   */
-  preview?: boolean;
-}
+export type StudyPostArticleData = Pick<
+  StudyPost,
+  'title' | 'author' | 'category' | 'content' | 'cover_image_url' | 'created_at'
+>;
 
 /**
  * A Study Materials post as readers see it: cover, category and date, title,
- * author, Markdown body and the disclaimer. Shared by the public post page and
- * the editor's live preview, so the preview is exactly what gets published.
+ * author, Markdown body and the disclaimer. The admin editor
+ * (StudyMaterialsManagementScreen) lays out the same page with editable
+ * fields; keep the two in step.
  */
-const StudyPostArticle: React.FC<StudyPostArticleProps> = ({ post, preview = false }) => {
-  const title = post.title.trim() || (preview ? 'Untitled post' : '');
-  const author = post.author.trim() || (preview ? '…' : '');
-  const content = post.content.trim() ? post.content : preview ? '_Start writing — the post appears here as you type._' : '';
-
-  return (
-    <>
-      <StudyCover post={{ ...post, title }} style={styles.cover} />
-      <View style={styles.article}>
-        <View style={styles.metaRow}>
-          <CategoryBadge category={post.category} />
-          <Text style={styles.meta}>{formatStudyDate(post.created_at)}</Text>
-        </View>
-        <Text
-          style={[styles.title, preview && !post.title.trim() && styles.placeholder]}
-          {...(preview ? {} : { role: 'heading' as const, 'aria-level': 1, testID: 'study-post-title' })}
-        >
-          {title}
-        </Text>
-        <Text style={styles.author}>By {author}</Text>
-        <View style={styles.divider} />
-        <Markdown style={markdownStyles}>{content}</Markdown>
-        <StudyDisclaimer style={styles.disclaimer} />
+const StudyPostArticle: React.FC<{ post: StudyPostArticleData }> = ({ post }) => (
+  <>
+    <StudyCover post={post} style={styles.cover} />
+    <View style={styles.article}>
+      <View style={styles.metaRow}>
+        <CategoryBadge category={post.category} />
+        <Text style={styles.meta}>{formatStudyDate(post.created_at)}</Text>
       </View>
-    </>
-  );
-};
+      <Text style={styles.title} role="heading" aria-level={1} testID="study-post-title">
+        {post.title}
+      </Text>
+      <Text style={styles.author}>By {post.author}</Text>
+      <View style={styles.divider} />
+      <Markdown style={markdownStyles}>{studyMarkdownForReaders(post.content)}</Markdown>
+      <StudyDisclaimer style={styles.disclaimer} />
+    </View>
+  </>
+);
 
 const styles = StyleSheet.create({
   cover: {
@@ -74,9 +60,6 @@ const styles = StyleSheet.create({
     color: theme.colors.text,
     lineHeight: 40,
     marginBottom: theme.spacing.xs,
-  },
-  placeholder: {
-    color: theme.colors.textSecondary,
   },
   author: {
     fontSize: theme.fontSize.sm,
