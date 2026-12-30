@@ -60,13 +60,28 @@ test('school page: tabs work with Space, review dialog with stars, focus trap an
   await expect(dialog).toBeVisible();
 
   // Star rating: one Tab stop, arrow keys change the selection.
-  const stars = dialog.getByRole('radiogroup');
+  const stars = dialog.getByRole('radiogroup', { name: 'Overall' });
   await tabTo(page, stars.getByRole('radio').first(), 20);
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
   await expect(stars.getByRole('radio', { name: '3 stars' })).toHaveAttribute('aria-checked', 'true');
   await expect(stars.getByRole('radio', { name: '3 stars' })).toBeFocused();
+
+  for (const name of ['Management', 'Instructor', 'Aircraft']) {
+    const group = dialog.getByRole('radiogroup', { name });
+    await page.keyboard.press('Tab');
+    await expect(group.getByRole('radio', { name: '1 star' })).toBeFocused();
+    await page.keyboard.press('Space');
+    await expect(group.getByRole('radio', { name: '1 star' })).toBeChecked();
+    await page.keyboard.press('End');
+    await expect(group.getByRole('radio', { name: '5 stars' })).toBeChecked();
+    await page.keyboard.press('Home');
+    await expect(group.getByRole('radio', { name: '1 star' })).toBeChecked();
+  }
+  await expect(stars.getByRole('radio', { name: '3 stars' })).toBeChecked();
+  await page.keyboard.press('Tab');
+  await expect(dialog.getByRole('textbox', { name: 'Title' })).toBeFocused();
 
   // Focus stays inside the dialog.
   for (let i = 0; i < 15; i++) {

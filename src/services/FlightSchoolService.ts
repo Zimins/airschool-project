@@ -5,7 +5,8 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { FlightSchool, Program, Review } from '../types/flightSchool';
+import { FlightSchool, Program, Review, ReviewSubmission } from '../types/flightSchool';
+import { ratingError } from '../utils/reviewRatings';
 
 /** A review could not be saved; `message` can be shown to the user. */
 export class ReviewSubmitError extends Error {
@@ -159,10 +160,11 @@ export class FlightSchoolService {
     schoolId: string,
     userId: string,
     userName: string,
-    rating: number,
-    title: string,
-    content: string,
-  ): Promise<Review | null> {
+    review: ReviewSubmission,
+  ): Promise<Review> {
+    const errorMessage = ratingError(review);
+    if (errorMessage) throw new ReviewSubmitError('failed', errorMessage);
+
     try {
       const { data, error } = await this.supabase
         .from('reviews')
@@ -172,9 +174,12 @@ export class FlightSchoolService {
             user_id: userId,
             user_name: userName,
             user_avatar: `https://i.pravatar.cc/150?u=${userName}`,
-            rating,
-            title,
-            content,
+            rating: review.rating,
+            management_rating: review.managementRating,
+            instructor_rating: review.instructorRating,
+            aircraft_rating: review.aircraftRating,
+            title: review.title,
+            content: review.content,
             helpful_count: 0,
             is_verified: false,
             // Published on submit; the INSERT policy (060) only accepts this.
@@ -295,6 +300,9 @@ export class FlightSchoolService {
         userName: displayName,
         userAvatar: review.user_avatar,
         rating: review.rating,
+        managementRating: review.management_rating ?? undefined,
+        instructorRating: review.instructor_rating ?? undefined,
+        aircraftRating: review.aircraft_rating ?? undefined,
         title: review.title,
         content: review.content,
         date: new Date(review.created_at).toISOString().split('T')[0],

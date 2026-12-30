@@ -33,7 +33,21 @@ export interface Program {
   description: string;
 }
 
-export interface Review {
+/** New reviews require four choices. rating is the author's Overall score. */
+export interface ReviewRatings {
+  rating: number;
+  managementRating: number;
+  instructorRating: number;
+  aircraftRating: number;
+}
+
+export interface ReviewSubmission extends ReviewRatings {
+  title: string;
+  content: string;
+}
+
+// Reviews written before migration 090 have only the Overall score.
+export interface Review extends Partial<ReviewRatings> {
   id: string;
   schoolId: string;
   userName: string;
@@ -85,6 +99,9 @@ export interface DatabaseReview {
   user_name: string;
   user_avatar?: string;
   rating: number;
+  management_rating: number | null;
+  instructor_rating: number | null;
+  aircraft_rating: number | null;
   title: string;
   content: string;
   helpful_count: number;

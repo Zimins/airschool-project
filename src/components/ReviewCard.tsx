@@ -1,7 +1,8 @@
 import React, { useState } from 'react';
 import { View, Text, StyleSheet, Image, TouchableOpacity, Platform } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { Review } from '../data/mockData';
+import type { Review } from '../types/flightSchool';
+import { REVIEW_RATINGS, isStarRating } from '../utils/reviewRatings';
 import { theme } from '../styles/theme';
 import ReportContentMenu from './ReportContentMenu';
 import { Heading, pressedProps } from './a11y';
@@ -68,14 +69,22 @@ const ReviewCard: React.FC<ReviewCardProps> = ({
               </View>
             )}
           </View>
-          <View style={styles.ratingRow}>
-            <View role="img" accessibilityLabel={`Rated ${review.rating} out of 5`}>
-              <Text style={styles.stars} aria-hidden>{renderStars(review.rating)}</Text>
-            </View>
-            <Text style={styles.date}>{formatDate(review.date)}</Text>
-          </View>
+          <Text style={styles.date}>{formatDate(review.date)}</Text>
         </View>
         <ReportContentMenu target={{ type: 'review', id: review.id }} targetNoun="review" />
+      </View>
+
+      <View style={styles.ratings}>
+        {REVIEW_RATINGS.map(({ key, label }) => {
+          const score = review[key];
+          if (!isStarRating(score)) return null;
+          return (
+            <View key={key} style={styles.ratingItem} role="img" accessibilityLabel={`${label} ${score} out of 5`}>
+              <Text style={styles.ratingLabel} aria-hidden>{label}</Text>
+              <Text style={styles.stars} aria-hidden>{renderStars(score)}</Text>
+            </View>
+          );
+        })}
       </View>
 
       <Heading level={3} style={styles.title}>{review.title}</Heading>
@@ -148,6 +157,7 @@ const styles = StyleSheet.create({
   },
   nameRow: {
     flexDirection: 'row',
+    flexWrap: 'wrap',
     alignItems: 'center',
     gap: theme.spacing.sm,
     marginBottom: theme.spacing.xs,
@@ -171,14 +181,24 @@ const styles = StyleSheet.create({
     color: theme.colors.primary,
     fontWeight: '700',
   },
-  ratingRow: {
+  ratings: {
     flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.sm,
+    flexWrap: 'wrap',
+    gap: theme.spacing.md,
+    marginBottom: theme.spacing.md,
+  },
+  ratingItem: {
+    minWidth: 104,
+    gap: theme.spacing.xs,
+  },
+  ratingLabel: {
+    fontSize: theme.fontSize.sm,
+    fontWeight: '600',
+    color: theme.colors.text,
   },
   stars: {
     color: theme.colors.warning,
-    fontSize: theme.fontSize.sm,
+    fontSize: theme.fontSize.base,
   },
   date: {
     fontSize: theme.fontSize.sm,

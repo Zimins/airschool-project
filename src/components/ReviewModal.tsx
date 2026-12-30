@@ -12,20 +12,25 @@ import {
   Alert,
 } from 'react-native';
 import { theme } from '../styles/theme';
+import type { ReviewRatings, ReviewSubmission } from '../types/flightSchool';
+import { REVIEW_RATINGS, isStarRating, ratingError } from '../utils/reviewRatings';
 import StarRatingInput from './StarRatingInput';
 import { Heading, dialogProps, fieldA11yProps } from './a11y';
 
 interface ReviewModalProps {
   visible: boolean;
   onClose: () => void;
-  schoolId: string;
   schoolName: string;
-  /**
-   * Persists the review. When provided, the modal awaits it before closing and
-   * surfaces any error. Receives the validated form values.
-   */
-  onSubmit?: (data: { rating: number; title: string; content: string }) => Promise<void>;
+  onSubmit: (data: ReviewSubmission) => Promise<void>;
 }
+
+// Zero represents an unchecked StarRatingInput and is never submitted.
+const EMPTY_RATINGS: ReviewRatings = {
+  rating: 0,
+  managementRating: 0,
+  instructorRating: 0,
+  aircraftRating: 0,
+};
 
 const notify = (message: string) => {
   if (Platform.OS === 'web') {
@@ -38,18 +43,20 @@ const notify = (message: string) => {
 const ReviewModal: React.FC<ReviewModalProps> = ({
   visible,
   onClose,
-  schoolId,
   schoolName,
   onSubmit,
 }) => {
-  const [rating, setRating] = useState(0);
+  const [ratings, setRatings] = useState(EMPTY_RATINGS);
+  const [showRatingErrors, setShowRatingErrors] = useState(false);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
 
   const handleSubmit = async () => {
-    if (rating === 0) {
-      notify('Please select a rating');
+    const errorMessage = ratingError(ratings);
+    if (errorMessage) {
+      setShowRatingErrors(true);
+      notify(errorMessage);
       return;
     }
     if (!title.trim()) {
@@ -61,17 +68,9 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
       return;
     }
 
-    if (!onSubmit) {
-      // No persistence wired — fall back to a simple confirmation.
-      notify('Review submitted successfully!');
-      resetForm();
-      onClose();
-      return;
-    }
-
     try {
       setSubmitting(true);
-      await onSubmit({ rating, title: title.trim(), content: content.trim() });
+      await onSubmit({ ...ratings, title: title.trim(), content: content.trim() });
       notify('Review submitted successfully!');
       resetForm();
       onClose();
@@ -88,7 +87,8 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
   };
 
   const resetForm = () => {
-    setRating(0);
+    setRatings(EMPTY_RATINGS);
+    setShowRatingErrors(false);
     setTitle('');
     setContent('');
   };
@@ -113,7 +113,7 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
         <View style={styles.backdrop} onTouchEnd={handleClose} />
         
         <View style={styles.modalContent}>
-          <ScrollView showsVerticalScrollIndicator={false}>
+          <ScrollView contentContainerStyle={styles.form} keyboardShouldPersistTaps="handled">
             <View style={styles.header}>
               <Heading level={2} nativeID="review-modal-title" style={styles.modalTitle}>
                 Write Review for {schoolName}
@@ -129,8 +129,24 @@ const ReviewModal: React.FC<ReviewModalProps> = ({
             </View>
 
             <View style={styles.ratingSection}>
-              <Text nativeID="review-rating-label" style={styles.ratingLabel}>Please select your rating</Text>
-              <StarRatingInput value={rating} onChange={setRating} labelledBy="review-rating-label" />
+              <Text style={styles.ratingHint}>Choose 1 to 5 stars for each rating.</Text>
+              {REVIEW_RATINGS.map(({ key, label }) => {
+                const labelId = `review-${key}-label`;
+                const invalid = showRatingErrors && !isStarRating(ratings[key]);
+                return (
+                  <View key={key} style={styles.ratingRow}>
+                    <Text nativeID={labelId} style={[styles.ratingLabel, invalid && styles.invalidLabel]}>
+                      {label}
+                    </Text>
+                    <StarRatingInput
+                      labelledBy={labelId}
+                      value={ratings[key]}
+                      invalid={invalid}
+                      onChange={(value) => setRatings((prev) => ({ ...prev, [key]: value }))}
+                    />
+                  </View>
+                );
+              })}
             </View>
 
             <View style={styles.inputSection}>
@@ -195,11 +211,17 @@ const styles = StyleSheet.create({
     backgroundColor: 'rgba(0, 0, 0, 0.5)',
   },
   modalContent: {
+    alignSelf: 'center',
+    width: '100%',
+    maxWidth: 600,
     backgroundColor: theme.colors.surface,
     borderTopLeftRadius: theme.borderRadius.xl,
     borderTopRightRadius: theme.borderRadius.xl,
-    padding: theme.spacing.lg,
+    overflow: 'hidden',
     maxHeight: '80%',
+  },
+  form: {
+    padding: theme.spacing.lg,
   },
   header: {
     flexDirection: 'row',
@@ -223,11 +245,27 @@ const styles = StyleSheet.create({
   },
   ratingSection: {
     marginBottom: theme.spacing.lg,
+    gap: theme.spacing.sm,
+  },
+  ratingHint: {
+    fontSize: theme.fontSize.sm,
+    color: theme.colors.textSecondary,
+  },
+  ratingRow: {
+    flexDirection: 'row',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    columnGap: theme.spacing.sm,
   },
   ratingLabel: {
+    minWidth: 112,
     fontSize: theme.fontSize.base,
+    fontWeight: '600',
     color: theme.colors.text,
-    marginBottom: theme.spacing.md,
+  },
+  invalidLabel: {
+    color: theme.colors.error,
   },
   inputSection: {
     marginBottom: theme.spacing.lg,
@@ -258,7 +296,6 @@ const styles = StyleSheet.create({
   buttonContainer: {
     flexDirection: 'row',
     gap: theme.spacing.md,
-    marginTop: theme.spacing.lg,
   },
   button: {
     flex: 1,

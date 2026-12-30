@@ -26,7 +26,7 @@ import ReviewModal from '../components/ReviewModal';
 import EmailVerificationModal from '../components/EmailVerificationModal';
 import RequestInfoModal from '../components/RequestInfoModal';
 import { FlightSchoolService, ReviewSubmitError } from '../services/FlightSchoolService';
-import { FlightSchool, Review } from '../types/flightSchool';
+import { FlightSchool, Review, ReviewSubmission } from '../types/flightSchool';
 import { useAuth } from '../context/AuthContext';
 import { Heading, VisuallyHidden, activateOnSpace, dialogProps } from '../components/a11y';
 
@@ -161,22 +161,14 @@ const FlightSchoolDetailScreen = () => {
     }
   };
 
-  const handleSubmitReview = async ({
-    rating,
-    title,
-    content,
-  }: {
-    rating: number;
-    title: string;
-    content: string;
-  }) => {
+  const handleSubmitReview = async (review: ReviewSubmission) => {
     if (!authState.user) {
       throw new Error('You must be logged in to submit a review.');
     }
     const displayName =
       authState.user.nickname || authState.user.email?.split('@')[0] || 'Anonymous';
     try {
-      await flightSchoolService.addReview(schoolId, authState.user.id, displayName, rating, title, content);
+      await flightSchoolService.addReview(schoolId, authState.user.id, displayName, review);
     } catch (error) {
       if (error instanceof ReviewSubmitError && error.code === 'email_not_verified') {
         // The app thought the address was verified but the server disagrees.
@@ -514,7 +506,6 @@ const FlightSchoolDetailScreen = () => {
       <ReviewModal
         visible={reviewModalVisible}
         onClose={() => setReviewModalVisible(false)}
-        schoolId={schoolId}
         schoolName={school.name}
         onSubmit={handleSubmitReview}
       />

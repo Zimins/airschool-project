@@ -1,3 +1,6 @@
+import type { Review } from '../types/flightSchool';
+export type { Review } from '../types/flightSchool';
+
 export interface FlightSchool {
   id: string;
   name: string;
@@ -26,19 +29,6 @@ export interface Program {
   name: string;
   duration: string;
   description: string;
-}
-
-export interface Review {
-  id: string;
-  schoolId: string;
-  userName: string;
-  userAvatar: string;
-  rating: number;
-  title: string;
-  content: string;
-  date: string;
-  helpful: number;
-  verified?: boolean;
 }
 
 export const mockFlightSchools: FlightSchool[] = [
