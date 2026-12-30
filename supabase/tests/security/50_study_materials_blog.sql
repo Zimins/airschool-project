@@ -85,4 +85,24 @@ SELECT sectest.check('study admin: non-http cover URL', 'dml',
 SELECT sectest.check('study admin: delete', 'dml', $q$DELETE FROM public.study_materials WHERE title = 'Guide'$q$, 'rows=1');
 SELECT sectest.check('study admin: upload a cover', 'dml',
   $q$INSERT INTO storage.objects (bucket_id, name, owner_id) VALUES ('study-images', 'covers/a.png', 'cccccccc-0000-4000-8000-000000000003')$q$, 'rows=1');
+
+-- Read back the saved URLs as a visitor, including after replacing a cover.
+BEGIN;
+INSERT INTO public.study_materials (title, author, category, content, cover_image_url, rights_confirmed_at)
+VALUES ('Cover test', 'Admin', 'Other', 'Body', 'https://example.test/storage/v1/object/public/study-images/covers/a.png', now());
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', true);
+SELECT sectest.check('study anon: new cover is public', 'value',
+  $q$SELECT cover_image_url FROM public.study_materials WHERE slug = 'cover-test'$q$,
+  'https://example.test/storage/v1/object/public/study-images/covers/a.png');
+SET LOCAL ROLE authenticated;
+SELECT set_config('request.jwt.claims', '{"sub":"cccccccc-0000-4000-8000-000000000003","role":"authenticated"}', true);
+UPDATE public.study_materials SET cover_image_url = 'https://example.test/storage/v1/object/public/study-images/covers/b.webp'
+  WHERE slug = 'cover-test';
+SET LOCAL ROLE anon;
+SELECT set_config('request.jwt.claims', '{"role":"anon"}', true);
+SELECT sectest.check('study anon: replacement is public', 'value',
+  $q$SELECT cover_image_url FROM public.study_materials WHERE slug = 'cover-test'$q$,
+  'https://example.test/storage/v1/object/public/study-images/covers/b.webp');
+ROLLBACK;
 RESET ROLE;

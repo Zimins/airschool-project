@@ -169,7 +169,7 @@ export const studyImagePathFromUrl = (url: string): string | null => {
   const marker = `/storage/v1/object/public/${STUDY_IMAGE_BUCKET}/`;
   const index = url.indexOf(marker);
   if (index === -1) return null;
-  return decodeURIComponent(url.slice(index + marker.length).split('?')[0]);
+  return decodeURIComponent(url.slice(index + marker.length).split(/[?#]/)[0]);
 };
 
 export class StudyMaterialService {
@@ -244,10 +244,11 @@ export class StudyMaterialService {
     await this.deleteUnusedImages([post.cover_image_url, ...studyImageUrlsIn(post.content)]);
   }
 
-  /** Upload a cover image picked with expo-image-picker and return its public URL. */
-  async uploadCoverImage(image: PickedImage): Promise<string> {
+  /** Web supplies the original File. Only native picker assets need a URI read. */
+  async uploadCoverImage(image: File | PickedImage): Promise<string> {
+    if (!('uri' in image)) return this.uploadImage(image, image.type, image.size, 'covers');
     const blob = await (await fetch(image.uri)).blob();
-    return this.uploadImage(blob, image.mimeType || blob.type, image.fileSize || blob.size, 'covers');
+    return this.uploadImage(blob, image.mimeType || blob.type, Math.max(image.fileSize ?? 0, blob.size), 'covers');
   }
 
   /** Upload an image added inside the post body (web File) and return its public URL. */
@@ -272,7 +273,7 @@ export class StudyMaterialService {
 
     if (error) {
       throw new Error(
-        /row-level security|unauthorized|403/i.test(error.message)
+        ('status' in error && error.status === 403) || /row-level security|unauthorized|403/i.test(error.message)
           ? 'Only admins can upload images.'
           : error.message || 'Failed to upload the image.',
       );
@@ -286,14 +287,18 @@ export class StudyMaterialService {
    * Images hosted elsewhere are left alone.
    */
   async deleteUnusedImages(candidates: (string | null | undefined)[]): Promise<void> {
-    const paths = new Set(
-      candidates.map((url) => (url ? studyImagePathFromUrl(url) : null)).filter((p): p is string => Boolean(p)),
-    );
-    if (paths.size === 0) return;
     try {
-      const { data, error } = await this.supabase.from('study_materials').select('cover_image_url, content');
+      const paths = new Set(
+        candidates.map((url) => (url ? studyImagePathFromUrl(url) : null)).filter((p): p is string => Boolean(p)),
+      );
+      if (paths.size === 0) return;
+      const { data, error, count } = await this.supabase
+        .from('study_materials')
+        .select('cover_image_url, content', { count: 'exact' });
       if (error) throw error;
-      for (const row of (data ?? []) as Pick<StudyPost, 'cover_image_url' | 'content'>[]) {
+      // A capped response can omit a post that still references a candidate.
+      if (!data || data.length !== count) throw new Error('Incomplete study image reference check. Skipping deletion.');
+      for (const row of data) {
         for (const url of [row.cover_image_url, ...studyImageUrlsIn(row.content)]) {
           const used = url ? studyImagePathFromUrl(url) : null;
           if (used) paths.delete(used);
