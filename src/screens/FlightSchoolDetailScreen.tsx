@@ -27,7 +27,7 @@ import ReviewModal from '../components/ReviewModal';
 import EmailVerificationModal from '../components/EmailVerificationModal';
 import RequestInfoModal from '../components/RequestInfoModal';
 import { FlightSchoolService, ReviewSubmitError } from '../services/FlightSchoolService';
-import { FlightSchoolInfo, Review } from '../types/flightSchool';
+import { FlightSchool, Review } from '../types/flightSchool';
 import { useAuth } from '../context/AuthContext';
 import { Heading, activateOnSpace, dialogProps } from '../components/a11y';
 
@@ -42,7 +42,7 @@ const FlightSchoolDetailScreen = () => {
   const { state: authState, actions: authActions } = useAuth();
   const isAdmin = authState.session?.role === 'admin';
 
-  const [school, setSchool] = useState<FlightSchoolInfo | null>(null);
+  const [school, setSchool] = useState<FlightSchool | null>(null);
   const [reviews, setReviews] = useState<Review[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);

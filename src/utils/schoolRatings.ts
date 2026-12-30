@@ -1,4 +1,15 @@
-import type { FlightSchool, FlightSchoolInfo, SchoolReviewStats } from '../types/flightSchool';
+import type { FlightSchool } from '../types/flightSchool';
+
+export interface SchoolReviewStats {
+  rating: number | null;
+  reviewCount: number;
+  distribution: Record<number, number>;
+}
+
+export interface FlightSchoolListItem extends FlightSchool {
+  /** null means the request failed, distinct from a successful empty result. */
+  reviewStats: SchoolReviewStats | null;
+}
 
 /** Only Overall contributes. Keep full precision for sorting and round once for display. */
 export function summarizeReviews(reviews: readonly { rating: number }[]): SchoolReviewStats {
@@ -16,9 +27,9 @@ export function summarizeReviews(reviews: readonly { rating: number }[]): School
 }
 
 export function rankSchools(
-  schools: FlightSchoolInfo[],
+  schools: FlightSchool[],
   statsFor: (id: string) => SchoolReviewStats | null,
-): FlightSchool[] {
+): FlightSchoolListItem[] {
   return schools
     .map(school => ({ ...school, reviewStats: statsFor(school.id) }))
     .sort((a, b) => (b.reviewStats?.rating ?? 0) - (a.reviewStats?.rating ?? 0)

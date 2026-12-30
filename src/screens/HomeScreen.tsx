@@ -22,8 +22,7 @@ import { LEGAL_DOCUMENT_ROUTES } from '../navigation/linking';
 import { LEGAL_DOCUMENT_LABELS, LEGAL_DOCUMENT_SLUGS } from '../services/LegalDocumentService';
 import { theme } from '../styles/theme';
 import { FlightSchoolService, loadSchoolRatings } from '../services/FlightSchoolService';
-import { rankSchools } from '../utils/schoolRatings';
-import { FlightSchool } from '../types/flightSchool';
+import { FlightSchoolListItem, rankSchools } from '../utils/schoolRatings';
 import FlightSchoolCard from '../components/FlightSchoolCard';
 import ProfileMenu from '../components/ProfileMenu';
 import ProfileSettingsModal from '../components/ProfileSettingsModal';
@@ -47,8 +46,8 @@ const HomeScreen = () => {
   // update runs against this lagging value instead of blocking every keystroke.
   const deferredQuery = useDeferredValue(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
-  const [filteredSchools, setFilteredSchools] = useState<FlightSchool[]>([]);
-  const [allSchools, setAllSchools] = useState<FlightSchool[]>([]);
+  const [filteredSchools, setFilteredSchools] = useState<FlightSchoolListItem[]>([]);
+  const [allSchools, setAllSchools] = useState<FlightSchoolListItem[]>([]);
   const [selectedTag, setSelectedTag] = useState('All');
   const [selectedState, setSelectedState] = useState('All');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
@@ -368,9 +367,9 @@ const HomeScreen = () => {
 
   // Stable list callbacks so React.memo(FlightSchoolCard) actually skips
   // re-rendering rows while typing in the search box.
-  const keyExtractor = useCallback((item: FlightSchool) => item.id, []);
+  const keyExtractor = useCallback((item: FlightSchoolListItem) => item.id, []);
   const renderItem = useCallback(
-    ({ item }: { item: FlightSchool }) => <FlightSchoolCard school={item} onPress={handleSchoolPress} />,
+    ({ item }: { item: FlightSchoolListItem }) => <FlightSchoolCard school={item} onPress={handleSchoolPress} />,
     [handleSchoolPress],
   );
 

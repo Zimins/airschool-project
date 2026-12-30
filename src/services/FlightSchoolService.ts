@@ -3,10 +3,18 @@
  * Handles all flight school related API calls to Supabase
  */
 
+import { FlightSchoolListItem, SchoolReviewStats, rankSchools, summarizeReviews } from '../utils/schoolRatings';
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { FlightSchool, FlightSchoolInfo, Review, SchoolReviewStats } from '../types/flightSchool';
-import { rankSchools, summarizeReviews } from '../utils/schoolRatings';
+import { FlightSchool, Program, Review } from '../types/flightSchool';
+
+/** A review could not be saved; `message` can be shown to the user. */
+export class ReviewSubmitError extends Error {
+  constructor(public code: 'email_not_verified' | 'failed', message: string) {
+    super(message);
+    this.name = 'ReviewSubmitError';
+  }
+}
 
 // Supabase can cap a response below the requested size. Use the actual number
 // returned, with a deterministic order, so neither a ranking nor a mean uses
@@ -50,14 +58,6 @@ export async function loadSchoolRatings(): Promise<(schoolId: string) => SchoolR
   }
 }
 
-/** A review could not be saved; `message` can be shown to the user. */
-export class ReviewSubmitError extends Error {
-  constructor(public code: 'email_not_verified' | 'failed', message: string) {
-    super(message);
-    this.name = 'ReviewSubmitError';
-  }
-}
-
 export class FlightSchoolService {
   private supabase: SupabaseClient;
 
@@ -70,7 +70,7 @@ export class FlightSchoolService {
   /**
    * Get all flight schools
    */
-  async getAllFlightSchools(): Promise<FlightSchool[]> {
+  async getAllFlightSchools(): Promise<FlightSchoolListItem[]> {
     try {
       const [schools, statsFor] = await Promise.all([
         fetchAllRows((from, to) => this.supabase
@@ -90,7 +90,7 @@ export class FlightSchoolService {
   /**
    * Search flight schools
    */
-  async searchFlightSchools(query: string): Promise<FlightSchool[]> {
+  async searchFlightSchools(query: string): Promise<FlightSchoolListItem[]> {
     if (!query.trim()) {
       return this.getAllFlightSchools();
     }
@@ -120,7 +120,7 @@ export class FlightSchoolService {
   /**
    * Get flight school by ID
    */
-  async getFlightSchoolById(id: string): Promise<FlightSchoolInfo | null> {
+  async getFlightSchoolById(id: string): Promise<FlightSchool | null> {
     try {
       const { data, error } = await this.supabase
         .from('flight_schools')
@@ -291,7 +291,7 @@ export class FlightSchoolService {
       .trim();
   }
 
-  private formatFlightSchoolsData(data: any[]): FlightSchoolInfo[] {
+  private formatFlightSchoolsData(data: any[]): FlightSchool[] {
     return data.map(school => ({
       id: school.id,
       name: school.name,

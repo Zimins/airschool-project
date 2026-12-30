@@ -3,18 +3,7 @@
  * Shared types for flight school data structures
  */
 
-export interface SchoolReviewStats {
-  rating: number | null;
-  reviewCount: number;
-  distribution: Record<number, number>;
-}
-
-export interface FlightSchool extends FlightSchoolInfo {
-  /** null means the request failed, distinct from a successful empty result. */
-  reviewStats: SchoolReviewStats | null;
-}
-
-export interface FlightSchoolInfo {
+export interface FlightSchool {
   id: string;
   name: string;
   location: string;

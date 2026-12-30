@@ -7,12 +7,12 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FlightSchool } from '../types/flightSchool';
+import type { FlightSchoolListItem } from '../utils/schoolRatings';
 import { theme } from '../styles/theme';
 import SchoolRating from './SchoolRating';
 
 interface FlightSchoolCardProps {
-  school: FlightSchool;
+  school: FlightSchoolListItem;
   onPress: (schoolId: string) => void;
 }
 

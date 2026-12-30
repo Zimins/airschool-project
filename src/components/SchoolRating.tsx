@@ -2,8 +2,7 @@ import React from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../styles/theme';
-import type { SchoolReviewStats } from '../types/flightSchool';
-import { formatRating, reviewCountLabel } from '../utils/schoolRatings';
+import { SchoolReviewStats, formatRating, reviewCountLabel } from '../utils/schoolRatings';
 
 interface Props {
   stats: SchoolReviewStats | null;
