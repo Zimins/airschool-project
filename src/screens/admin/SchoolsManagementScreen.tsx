@@ -15,6 +15,9 @@ import {
 import { Ionicons } from '@expo/vector-icons';
 import { theme } from '../../styles/theme';
 import { supabase } from '../../lib/supabase';
+import { loadSchoolRatings } from '../../services/FlightSchoolService';
+import type { SchoolReviewStats } from '../../types/flightSchool';
+import { formatRating } from '../../utils/schoolRatings';
 import { confirmDelete, deleteAccessibilityLabel } from '../../utils/confirmDelete';
 import { US_STATES } from '../../data/usStates';
 import { Heading, activateOnSpace, dialogProps, fieldA11yProps } from '../../components/a11y';
@@ -26,8 +29,7 @@ interface School {
   city: string;
   state?: string;
   country: string;
-  rating?: number;
-  review_count?: number;
+  reviewStats: SchoolReviewStats | null;
   description?: string;
   short_description?: string;
   contact_email?: string;
@@ -62,13 +64,13 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
   const fetchSchools = async () => {
     try {
       setLoading(true);
-      const { data, error } = await supabase
-        .from('flight_schools')
-        .select('*')
-        .order('created_at', { ascending: false });
+      const [{ data, error }, statsFor] = await Promise.all([
+        supabase.from('flight_schools').select('*').order('created_at', { ascending: false }),
+        loadSchoolRatings(),
+      ]);
 
       if (error) throw error;
-      setSchools(data || []);
+      setSchools((data || []).map(school => ({ ...school, reviewStats: statsFor(school.id) })));
     } catch (error) {
       console.error('Error fetching schools:', error);
       Alert.alert('Error', 'Failed to load schools');
@@ -246,7 +248,9 @@ const SchoolsManagementScreen = ({ onBack }: { onBack: () => void }) => {
                     <Ionicons name="location" size={14} /> {school.city}, {school.country}
                   </Text>
                   <Text style={styles.schoolStats}>
-                    Rating: {school.rating || 0} | Reviews: {school.review_count || 0}
+                    {!school.reviewStats ? 'Reviews unavailable' : school.reviewStats.rating === null
+                      ? 'No reviews yet'
+                      : `Rating: ${formatRating(school.reviewStats.rating)} | Reviews: ${school.reviewStats.reviewCount}`}
                   </Text>
                 </View>
                 <View style={styles.actions}>

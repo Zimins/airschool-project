@@ -5,7 +5,50 @@
 
 import { SupabaseClient } from '@supabase/supabase-js';
 import { supabase } from '../lib/supabase';
-import { FlightSchool, Program, Review } from '../types/flightSchool';
+import { FlightSchool, FlightSchoolInfo, Review, SchoolReviewStats } from '../types/flightSchool';
+import { rankSchools, summarizeReviews } from '../utils/schoolRatings';
+
+// Supabase can cap a response below the requested size. Use the actual number
+// returned, with a deterministic order, so neither a ranking nor a mean uses
+// just the first page.
+async function fetchAllRows<T>(page: (from: number, to: number) => PromiseLike<{
+  data: T[] | null;
+  count: number | null;
+  error: { message: string } | null;
+}>) {
+  const rows: T[] = [];
+  const pageSize = 1000;
+  while (true) {
+    const { data, count, error } = await page(rows.length, rows.length + pageSize - 1);
+    if (error) throw new Error(error.message);
+    if (!data?.length) return rows;
+    rows.push(...data);
+    if (count != null ? rows.length >= count : data.length < pageSize) return rows;
+  }
+}
+
+// Fetch just the two columns needed for all cards, without a request per
+// school. Admins can read unpublished rows too, so always filter explicitly.
+export async function loadSchoolRatings(): Promise<(schoolId: string) => SchoolReviewStats | null> {
+  try {
+    const reviews = await fetchAllRows((from, to) => supabase
+      .from('reviews')
+      .select('school_id, rating', { count: 'exact' })
+      .eq('status', 'approved')
+      .order('id')
+      .range(from, to));
+    const bySchool = new Map<string, typeof reviews>();
+    for (const review of reviews) {
+      const group = bySchool.get(review.school_id);
+      if (group) group.push(review);
+      else bySchool.set(review.school_id, [review]);
+    }
+    return id => summarizeReviews(bySchool.get(id) ?? []);
+  } catch (error) {
+    console.warn('Could not load school ratings:', error);
+    return () => null;
+  }
+}
 
 /** A review could not be saved; `message` can be shown to the user. */
 export class ReviewSubmitError extends Error {
@@ -29,22 +72,15 @@ export class FlightSchoolService {
    */
   async getAllFlightSchools(): Promise<FlightSchool[]> {
     try {
-      const { data, error } = await this.supabase
-        .from('flight_schools')
-        .select(
-          `
-          *,
-          programs (*)
-        `,
-        )
-        .order('rating', { ascending: false });
-
-      if (error) {
-        console.error('Error fetching flight schools:', error.message);
-        throw new Error(`Database error: ${error.message}`);
-      }
-
-      return this.formatFlightSchoolsData(data || []);
+      const [schools, statsFor] = await Promise.all([
+        fetchAllRows((from, to) => this.supabase
+          .from('flight_schools')
+          .select('*, programs (*)', { count: 'exact' })
+          .order('id')
+          .range(from, to)),
+        loadSchoolRatings(),
+      ]);
+      return rankSchools(this.formatFlightSchoolsData(schools), statsFor);
     } catch (error) {
       console.error('Flight schools service error:', error);
       throw error;
@@ -60,14 +96,21 @@ export class FlightSchoolService {
     }
 
     try {
-      const { data, error } = await this.supabase.rpc('search_flight_schools', { search_query: query });
-
-      if (error) {
-        console.error('Error searching flight schools:', error.message);
-        throw new Error(`Search failed: ${error.message}`);
-      }
-
-      return this.formatFlightSchoolsData(data || []);
+      const [schools, statsFor] = await Promise.all([
+        fetchAllRows<{ id: string; rank: number }>((from, to) => this.supabase
+          .rpc('search_flight_schools', { search_query: query }, { count: 'exact' })
+          .order('rank', { ascending: false })
+          .order('id')
+          .range(from, to)),
+        loadSchoolRatings(),
+      ]);
+      // Preserve search relevance without the RPC's stored review_count tie-breaker.
+      const rank = new Map(schools.map(school => [school.id, school.rank]));
+      return this.formatFlightSchoolsData(schools)
+        .map(school => ({ ...school, reviewStats: statsFor(school.id) }))
+        .sort((a, b) => (rank.get(b.id) ?? 0) - (rank.get(a.id) ?? 0)
+          || (b.reviewStats?.reviewCount ?? 0) - (a.reviewStats?.reviewCount ?? 0)
+          || a.name.localeCompare(b.name));
     } catch (error) {
       console.error('Search service error:', error);
       throw error;
@@ -77,7 +120,7 @@ export class FlightSchoolService {
   /**
    * Get flight school by ID
    */
-  async getFlightSchoolById(id: string): Promise<FlightSchool | null> {
+  async getFlightSchoolById(id: string): Promise<FlightSchoolInfo | null> {
     try {
       const { data, error } = await this.supabase
         .from('flight_schools')
@@ -109,17 +152,14 @@ export class FlightSchoolService {
    */
   async getReviewsForSchool(schoolId: string): Promise<Review[]> {
     try {
-      // Fetch reviews
-      const { data: reviewsData, error: reviewsError } = await this.supabase
+      const reviewsData = await fetchAllRows((from, to) => this.supabase
         .from('reviews')
-        .select('*')
+        .select('*', { count: 'exact' })
         .eq('school_id', schoolId)
-        .order('created_at', { ascending: false });
-
-      if (reviewsError) {
-        console.error('Error fetching reviews:', reviewsError.message);
-        throw new Error(`Failed to fetch reviews: ${reviewsError.message}`);
-      }
+        .eq('status', 'approved')
+        .order('created_at', { ascending: false })
+        .order('id')
+        .range(from, to));
 
       // Fetch profiles for each user_id
       const userIds = [...new Set(reviewsData?.map(r => r.user_id).filter(Boolean))];
@@ -251,7 +291,7 @@ export class FlightSchoolService {
       .trim();
   }
 
-  private formatFlightSchoolsData(data: any[]): FlightSchool[] {
+  private formatFlightSchoolsData(data: any[]): FlightSchoolInfo[] {
     return data.map(school => ({
       id: school.id,
       name: school.name,
@@ -259,8 +299,6 @@ export class FlightSchoolService {
       city: school.city,
       state: school.state || undefined,
       country: school.country,
-      rating: school.rating,
-      reviewCount: school.review_count,
       description: school.description,
       shortDescription: school.short_description,
       image: school.image_url,

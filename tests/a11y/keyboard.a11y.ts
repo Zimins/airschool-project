@@ -35,7 +35,7 @@ test('home: search and open a school with the keyboard, with a visible focus rin
   await tabTo(page, search);
   await page.keyboard.type('aviation');
 
-  const firstSchool = page.getByRole('button', { name: /Rated .* out of 5/ }).first();
+  const firstSchool = page.getByRole('button', { name: /Rated .* out of 5|No reviews yet/ }).first();
   await expect(firstSchool).toBeVisible();
   await tabTo(page, firstSchool, 120);
   expect(await focusRing(page)).toEqual({ outline: 'solid', width: '2px' });

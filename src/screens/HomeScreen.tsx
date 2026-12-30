@@ -15,14 +15,14 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Link, useNavigation } from '@react-navigation/native';
+import { Link, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { LEGAL_DOCUMENT_ROUTES } from '../navigation/linking';
 import { LEGAL_DOCUMENT_LABELS, LEGAL_DOCUMENT_SLUGS } from '../services/LegalDocumentService';
-import { mockFlightSchools } from '../data/mockData';
 import { theme } from '../styles/theme';
-import { FlightSchoolService } from '../services/FlightSchoolService';
+import { FlightSchoolService, loadSchoolRatings } from '../services/FlightSchoolService';
+import { rankSchools } from '../utils/schoolRatings';
 import { FlightSchool } from '../types/flightSchool';
 import FlightSchoolCard from '../components/FlightSchoolCard';
 import ProfileMenu from '../components/ProfileMenu';
@@ -54,6 +54,7 @@ const HomeScreen = () => {
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [flightSchoolService] = useState(() => new FlightSchoolService());
+  const schoolsLoaded = React.useRef(false);
 
   // Helper function to normalize city names
   const normalizeCity = (city: string | null | undefined): string => {
@@ -108,10 +109,6 @@ const HomeScreen = () => {
   }, [isFromPasswordReset, session]);
 
   useEffect(() => {
-    loadFlightSchools();
-  }, []);
-
-  useEffect(() => {
     if (!isLoading && allSchools.length > 0) {
       let filtered = allSchools;
 
@@ -141,7 +138,7 @@ const HomeScreen = () => {
     }
   }, [deferredQuery, selectedTag, selectedState, allSchools, isLoading]);
 
-  const loadFlightSchools = async () => {
+  const loadFlightSchools = useCallback(async () => {
     if (__DEV__) {
       console.log('🔄 Loading flight schools from Supabase...');
     }
@@ -152,9 +149,9 @@ const HomeScreen = () => {
       if (__DEV__) {
         console.log(`✅ Loaded ${schools.length} flight schools from database`);
       }
+      schoolsLoaded.current = schools.length > 0;
       setAllSchools(schools);
       setFilteredSchools(schools);
-      // City tags are now computed via useMemo
     } catch (error) {
       if (__DEV__) {
         console.error('❌ Error loading flight schools:', error);
@@ -167,7 +164,21 @@ const HomeScreen = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [flightSchoolService]);
+
+  // Home stays mounted. On return refresh only ratings, keeping the current
+  // search/filter and avoiding another download of all schools and programs.
+  useFocusEffect(useCallback(() => {
+    if (!schoolsLoaded.current) {
+      loadFlightSchools();
+      return;
+    }
+    let active = true;
+    loadSchoolRatings().then(statsFor => {
+      if (active) setAllSchools(schools => rankSchools(schools, statsFor));
+    });
+    return () => { active = false; };
+  }, [loadFlightSchools]));
 
   const handleSchoolPress = useCallback(
     (schoolId: string) => {
