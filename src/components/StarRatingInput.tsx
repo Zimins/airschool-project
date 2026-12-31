@@ -12,11 +12,11 @@ import { theme } from '../styles/theme';
 interface StarRatingInputProps {
   value: number;
   onChange: (value: number) => void;
-  /** nativeID of the visible label ("Please select your rating"). */
+  /** nativeID of the visible rating label. */
   labelledBy?: string;
   /** Accessible name when there is no visible label. */
   label?: string;
-  /** Set when the rating is missing, to point at the error message. */
+  /** Set when the rating is missing after a submission attempt. */
   invalid?: boolean;
 }
 
@@ -65,7 +65,7 @@ export default function StarRatingInput({ value, onChange, labelledBy, label = '
   const invalidProps = invalid ? ({ 'aria-invalid': true } as {}) : {};
 
   return (
-    <View role="radiogroup" {...groupLabelProps} {...invalidProps} style={styles.row}>
+    <View role="radiogroup" aria-required {...groupLabelProps} {...invalidProps} style={styles.row}>
       {STARS.map((star) => {
         const checked = star === value;
         // Roving tab stop: only the checked star (or the first one) is in the Tab order.
@@ -78,9 +78,9 @@ export default function StarRatingInput({ value, onChange, labelledBy, label = '
               starRefs.current[star - 1] = el;
             }}
             role="radio"
+            tabIndex={inTabOrder ? 0 : -1}
             aria-checked={checked}
             accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'}`}
-            focusable={inTabOrder}
             onPress={() => select(star, false)}
             style={({ pressed }) => [styles.starButton, pressed && styles.pressed]}
             {...keyProps}
@@ -98,19 +98,23 @@ export default function StarRatingInput({ value, onChange, labelledBy, label = '
 const styles = StyleSheet.create({
   row: {
     flexDirection: 'row',
-    justifyContent: 'center',
-    gap: theme.spacing.sm,
+    flexGrow: 1,
+    maxWidth: 280,
+    justifyContent: 'space-between',
   },
   starButton: {
-    padding: theme.spacing.sm,
+    width: 44,
+    height: 44,
+    alignItems: 'center',
+    justifyContent: 'center',
     borderRadius: theme.borderRadius.sm,
   },
   pressed: {
     opacity: 0.7,
   },
   star: {
-    fontSize: 36,
-    lineHeight: 40,
+    fontSize: 30,
+    lineHeight: 36,
     // Empty and filled stars both keep 3:1 against white (WCAG 1.4.11).
     color: '#64748b',
   },
