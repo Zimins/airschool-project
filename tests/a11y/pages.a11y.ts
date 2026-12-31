@@ -37,7 +37,7 @@ async function open(page: Page, path: string, stubs: StubOptions = {}) {
 
 test('home', async ({ page }) => {
   await open(page, '/');
-  await expect(page.getByRole('button', { name: /Rated .* out of 5/ }).first()).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /Rated .* out of 5|No reviews yet/ }).first()).toBeVisible({ timeout: 30_000 });
   await expectAccessible(page);
 });
 

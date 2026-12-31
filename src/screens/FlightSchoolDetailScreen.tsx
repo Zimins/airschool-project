@@ -19,7 +19,8 @@ import { useRoute, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp, NativeStackScreenProps } from '@react-navigation/native-stack';
 import { Ionicons } from '@expo/vector-icons';
 import { RootStackParamList } from '../navigation/AppNavigator';
-import { mockReviews, getRatingDistribution } from '../data/mockData';
+import SchoolRating from '../components/SchoolRating';
+import { reviewCountLabel, summarizeReviews } from '../utils/schoolRatings';
 import { theme } from '../styles/theme';
 import ReviewCard from '../components/ReviewCard';
 import ReviewModal from '../components/ReviewModal';
@@ -28,7 +29,7 @@ import RequestInfoModal from '../components/RequestInfoModal';
 import { FlightSchoolService, ReviewSubmitError } from '../services/FlightSchoolService';
 import { FlightSchool, Review } from '../types/flightSchool';
 import { useAuth } from '../context/AuthContext';
-import { Heading, VisuallyHidden, activateOnSpace, dialogProps } from '../components/a11y';
+import { Heading, activateOnSpace, dialogProps } from '../components/a11y';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'FlightSchoolDetail'>;
 
@@ -42,7 +43,7 @@ const FlightSchoolDetailScreen = () => {
   const isAdmin = authState.session?.role === 'admin';
 
   const [school, setSchool] = useState<FlightSchool | null>(null);
-  const [reviews, setReviews] = useState<Review[]>([]);
+  const [reviews, setReviews] = useState<Review[] | null>(null);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [activeTab, setActiveTab] = useState('programs');
@@ -79,17 +80,7 @@ const FlightSchoolDetailScreen = () => {
         console.log('✅ School data loaded:', schoolData.name);
         setSchool(schoolData);
 
-        // Try to load reviews from Supabase
-        try {
-          const reviewsData = await flightSchoolService.getReviewsForSchool(schoolId);
-          setReviews(reviewsData);
-          console.log(`✅ Loaded ${reviewsData.length} reviews`);
-        } catch (reviewError) {
-          console.warn('⚠️ Could not load reviews, using mock data:', reviewError);
-          // Fallback to mock reviews if Supabase reviews fail
-          const mockReviewsData = mockReviews.filter(r => r.schoolId === schoolId);
-          setReviews(mockReviewsData);
-        }
+        await reloadReviews();
       }
     } catch (err) {
       console.error('❌ Error loading school data:', err);
@@ -100,7 +91,7 @@ const FlightSchoolDetailScreen = () => {
     }
   };
 
-  const ratingDistribution = school ? getRatingDistribution(schoolId) : { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 };
+  const reviewStats = reviews ? summarizeReviews(reviews) : null;
 
   // Reviews need a signed-in member with a verified e-mail address (the
   // reviews INSERT policy, migration 060, enforces the same on the server).
@@ -146,18 +137,13 @@ const FlightSchoolDetailScreen = () => {
     }
   };
 
-  // Re-fetch the school (for updated rating/review_count) and its reviews
-  // without flashing the full-screen loader.
+  // Both the hero and the histogram use the same approved rows as the cards.
   const reloadReviews = async () => {
     try {
-      const [schoolData, reviewsData] = await Promise.all([
-        flightSchoolService.getFlightSchoolById(schoolId),
-        flightSchoolService.getReviewsForSchool(schoolId),
-      ]);
-      if (schoolData) setSchool(schoolData);
-      setReviews(reviewsData);
+      setReviews(await flightSchoolService.getReviewsForSchool(schoolId));
     } catch (err) {
-      console.warn('⚠️ Could not reload reviews:', err);
+      console.warn('Could not load reviews:', err);
+      setReviews(null);
     }
   };
 
@@ -191,13 +177,13 @@ const FlightSchoolDetailScreen = () => {
     setVerifyingId(review.id);
     // Optimistic update for snappy admin UX.
     setReviews(prev =>
-      prev.map(r => (r.id === review.id ? { ...r, verified: nextVerified } : r)),
+      prev?.map(r => (r.id === review.id ? { ...r, verified: nextVerified } : r)) ?? null,
     );
     const ok = await flightSchoolService.setReviewVerified(review.id, nextVerified);
     if (!ok) {
       // Revert on failure.
       setReviews(prev =>
-        prev.map(r => (r.id === review.id ? { ...r, verified: !nextVerified } : r)),
+        prev?.map(r => (r.id === review.id ? { ...r, verified: !nextVerified } : r)) ?? null,
       );
       if (Platform.OS === 'web') {
         window.alert('Failed to update verification. Please try again.');
@@ -233,23 +219,6 @@ const FlightSchoolDetailScreen = () => {
       </View>
     );
   }
-
-  const renderStars = (rating: number) => {
-    const stars = [];
-    const fullStars = Math.floor(rating);
-    const hasHalfStar = rating % 1 >= 0.5;
-
-    for (let i = 0; i < 5; i++) {
-      if (i < fullStars) {
-        stars.push('★');
-      } else if (i === fullStars && hasHalfStar) {
-        stars.push('★');
-      } else {
-        stars.push('☆');
-      }
-    }
-    return stars.join('');
-  };
 
   const renderTabContent = () => {
     switch (activeTab) {
@@ -356,42 +325,31 @@ const FlightSchoolDetailScreen = () => {
             </View>
             
             <View style={styles.ratingOverview}>
-              <View style={styles.ratingLeft}>
-                <VisuallyHidden>Average rating</VisuallyHidden>
-                <Text style={styles.ratingNumber}>{school.rating}</Text>
-                <VisuallyHidden>out of 5</VisuallyHidden>
-                <Text style={styles.ratingStars} aria-hidden>{renderStars(school.rating)}</Text>
-                <Text style={styles.totalReviews}>{school.reviewCount} reviews</Text>
-              </View>
-              
-              <View style={styles.ratingDistribution}>
-                {[5, 4, 3, 2, 1].map((star) => (
-                  <View
-                    key={star}
-                    style={styles.ratingBar}
-                    role="img"
-                    accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'}: ${ratingDistribution[star as keyof typeof ratingDistribution]} reviews`}
-                  >
-                    <Text style={styles.ratingBarLabel}>{star}</Text>
-                    <View style={styles.ratingBarContainer}>
+              <SchoolRating stats={reviewStats} variant="overview" />
+              {reviewStats && reviewStats.reviewCount > 0 && (
+                <View style={styles.ratingDistribution}>
+                  {[5, 4, 3, 2, 1].map(star => {
+                    const count = reviewStats.distribution[star];
+                    return (
                       <View
-                        style={[
-                          styles.ratingBarFill,
-                          {
-                            width: `${(ratingDistribution[star as keyof typeof ratingDistribution] / reviews.length) * 100}%`,
-                          },
-                        ]}
-                      />
-                    </View>
-                    <Text style={styles.ratingBarCount}>
-                      {ratingDistribution[star as keyof typeof ratingDistribution]}
-                    </Text>
-                  </View>
-                ))}
-              </View>
+                        key={star}
+                        style={styles.ratingBar}
+                        role="img"
+                        accessibilityLabel={`${star} ${star === 1 ? 'star' : 'stars'}: ${reviewCountLabel(count)}`}
+                      >
+                        <Text style={styles.ratingBarLabel}>{star}</Text>
+                        <View style={styles.ratingBarContainer}>
+                          <View style={[styles.ratingBarFill, { width: `${(count / reviewStats.reviewCount) * 100}%` }]} />
+                        </View>
+                        <Text style={styles.ratingBarCount}>{count}</Text>
+                      </View>
+                    );
+                  })}
+                </View>
+              )}
             </View>
-            
-            {reviews.map((review) => (
+
+            {reviews?.map((review) => (
               <ReviewCard
                 key={review.id}
                 review={review}
@@ -428,11 +386,7 @@ const FlightSchoolDetailScreen = () => {
         <View style={styles.heroOverlay}>
           <Heading level={1} style={styles.schoolName}>{school.name}</Heading>
           <View style={styles.heroInfo}>
-            <View role="img" accessibilityLabel={`Rated ${school.rating} out of 5`}>
-              <Text style={styles.heroRating} aria-hidden>
-                {renderStars(school.rating)} {school.rating}
-              </Text>
-            </View>
+            <SchoolRating stats={reviewStats} variant="hero" />
             <Text style={styles.heroLocation}>{school.location}</Text>
           </View>
         </View>
@@ -730,10 +684,6 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: theme.spacing.md,
   },
-  heroRating: {
-    color: '#fcd34d',
-    fontSize: theme.fontSize.lg,
-  },
   heroLocation: {
     color: 'white',
     fontSize: theme.fontSize.base,
@@ -874,24 +824,6 @@ const styles = StyleSheet.create({
     backgroundColor: theme.colors.background,
     padding: theme.spacing.md,
     borderRadius: theme.borderRadius.md,
-  },
-  ratingLeft: {
-    alignItems: 'center',
-    marginRight: theme.spacing.xl,
-  },
-  ratingNumber: {
-    fontSize: theme.fontSize.xxxl,
-    fontWeight: 'bold',
-    color: theme.colors.text,
-  },
-  ratingStars: {
-    fontSize: theme.fontSize.lg,
-    color: theme.colors.warning,
-    marginVertical: theme.spacing.xs,
-  },
-  totalReviews: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
   },
   ratingDistribution: {
     flex: 1,

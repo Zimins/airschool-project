@@ -15,15 +15,14 @@ import {
 } from 'react-native';
 import { LinearGradient } from 'expo-linear-gradient';
 import { Ionicons } from '@expo/vector-icons';
-import { Link, useNavigation } from '@react-navigation/native';
+import { Link, useFocusEffect, useNavigation } from '@react-navigation/native';
 import { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import { RootStackParamList } from '../navigation/AppNavigator';
 import { LEGAL_DOCUMENT_ROUTES } from '../navigation/linking';
 import { LEGAL_DOCUMENT_LABELS, LEGAL_DOCUMENT_SLUGS } from '../services/LegalDocumentService';
-import { mockFlightSchools } from '../data/mockData';
 import { theme } from '../styles/theme';
-import { FlightSchoolService } from '../services/FlightSchoolService';
-import { FlightSchool } from '../types/flightSchool';
+import { FlightSchoolService, loadSchoolRatings } from '../services/FlightSchoolService';
+import { FlightSchoolListItem, rankSchools } from '../utils/schoolRatings';
 import FlightSchoolCard from '../components/FlightSchoolCard';
 import ProfileMenu from '../components/ProfileMenu';
 import ProfileSettingsModal from '../components/ProfileSettingsModal';
@@ -47,13 +46,14 @@ const HomeScreen = () => {
   // update runs against this lagging value instead of blocking every keystroke.
   const deferredQuery = useDeferredValue(searchQuery);
   const [isLoading, setIsLoading] = useState(true);
-  const [filteredSchools, setFilteredSchools] = useState<FlightSchool[]>([]);
-  const [allSchools, setAllSchools] = useState<FlightSchool[]>([]);
+  const [filteredSchools, setFilteredSchools] = useState<FlightSchoolListItem[]>([]);
+  const [allSchools, setAllSchools] = useState<FlightSchoolListItem[]>([]);
   const [selectedTag, setSelectedTag] = useState('All');
   const [selectedState, setSelectedState] = useState('All');
   const [showProfileMenu, setShowProfileMenu] = useState(false);
   const [showProfileSettings, setShowProfileSettings] = useState(false);
   const [flightSchoolService] = useState(() => new FlightSchoolService());
+  const schoolsLoaded = React.useRef(false);
 
   // Helper function to normalize city names
   const normalizeCity = (city: string | null | undefined): string => {
@@ -108,10 +108,6 @@ const HomeScreen = () => {
   }, [isFromPasswordReset, session]);
 
   useEffect(() => {
-    loadFlightSchools();
-  }, []);
-
-  useEffect(() => {
     if (!isLoading && allSchools.length > 0) {
       let filtered = allSchools;
 
@@ -141,7 +137,7 @@ const HomeScreen = () => {
     }
   }, [deferredQuery, selectedTag, selectedState, allSchools, isLoading]);
 
-  const loadFlightSchools = async () => {
+  const loadFlightSchools = useCallback(async () => {
     if (__DEV__) {
       console.log('🔄 Loading flight schools from Supabase...');
     }
@@ -152,9 +148,9 @@ const HomeScreen = () => {
       if (__DEV__) {
         console.log(`✅ Loaded ${schools.length} flight schools from database`);
       }
+      schoolsLoaded.current = schools.length > 0;
       setAllSchools(schools);
       setFilteredSchools(schools);
-      // City tags are now computed via useMemo
     } catch (error) {
       if (__DEV__) {
         console.error('❌ Error loading flight schools:', error);
@@ -167,7 +163,21 @@ const HomeScreen = () => {
     } finally {
       setIsLoading(false);
     }
-  };
+  }, [flightSchoolService]);
+
+  // Home stays mounted. On return refresh only ratings, keeping the current
+  // search/filter and avoiding another download of all schools and programs.
+  useFocusEffect(useCallback(() => {
+    if (!schoolsLoaded.current) {
+      loadFlightSchools();
+      return;
+    }
+    let active = true;
+    loadSchoolRatings().then(statsFor => {
+      if (active) setAllSchools(schools => rankSchools(schools, statsFor));
+    });
+    return () => { active = false; };
+  }, [loadFlightSchools]));
 
   const handleSchoolPress = useCallback(
     (schoolId: string) => {
@@ -357,9 +367,9 @@ const HomeScreen = () => {
 
   // Stable list callbacks so React.memo(FlightSchoolCard) actually skips
   // re-rendering rows while typing in the search box.
-  const keyExtractor = useCallback((item: FlightSchool) => item.id, []);
+  const keyExtractor = useCallback((item: FlightSchoolListItem) => item.id, []);
   const renderItem = useCallback(
-    ({ item }: { item: FlightSchool }) => <FlightSchoolCard school={item} onPress={handleSchoolPress} />,
+    ({ item }: { item: FlightSchoolListItem }) => <FlightSchoolCard school={item} onPress={handleSchoolPress} />,
     [handleSchoolPress],
   );
 

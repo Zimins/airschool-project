@@ -10,8 +10,6 @@ export interface FlightSchool {
   city: string;
   state?: string;
   country: string;
-  rating: number;
-  reviewCount: number;
   description: string;
   shortDescription: string;
   image?: string;

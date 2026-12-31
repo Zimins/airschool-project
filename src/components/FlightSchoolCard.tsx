@@ -7,39 +7,16 @@ import {
   Platform,
 } from 'react-native';
 import { Ionicons } from '@expo/vector-icons';
-import { FlightSchool } from '../data/mockData';
+import type { FlightSchoolListItem } from '../utils/schoolRatings';
 import { theme } from '../styles/theme';
-import { VisuallyHidden } from './a11y';
+import SchoolRating from './SchoolRating';
 
 interface FlightSchoolCardProps {
-  school: FlightSchool;
+  school: FlightSchoolListItem;
   onPress: (schoolId: string) => void;
 }
 
 const FlightSchoolCard: React.FC<FlightSchoolCardProps> = ({ school, onPress }) => {
-  const renderStars = (rating: number) => {
-    return Array.from({ length: 5 }).map((_, index) => {
-      const starValue = index + 1;
-      // Round to the nearest half star so a 4.9 shows (almost) five stars
-      // instead of four — Math.floor previously dropped the fractional part.
-      const filled = rating >= starValue - 0.5;
-      const name = rating >= starValue
-        ? 'star'
-        : rating >= starValue - 0.5
-        ? 'star-half'
-        : 'star-outline';
-      return (
-        <Ionicons
-          key={index}
-          name={name}
-          size={16}
-          // Decorative (the rating is also given as text), so the bright amber is fine.
-          color={filled ? '#f59e0b' : theme.colors.textSecondary}
-        />
-      );
-    });
-  };
-
   return (
     <TouchableOpacity
       style={styles.card}
@@ -61,15 +38,8 @@ const FlightSchoolCard: React.FC<FlightSchoolCardProps> = ({ school, onPress }) 
         </Text>
 
         <View style={styles.statsContainer}>
-          <View style={styles.ratingContainer}>
-            <View style={styles.stars}>{renderStars(school.rating)}</View>
-            <VisuallyHidden>Rated</VisuallyHidden>
-            <Text style={styles.ratingText}>{school.rating.toFixed(1)}</Text>
-            <VisuallyHidden>out of 5,</VisuallyHidden>
-            <Text style={styles.reviewCount}>({school.reviewCount})</Text>
-            <VisuallyHidden>{school.reviewCount === 1 ? 'review' : 'reviews'}</VisuallyHidden>
-          </View>
-          
+          <SchoolRating stats={school.reviewStats} variant="card" />
+
           <View style={styles.tagsContainer}>
             {school.features.slice(0, 2).map((feature, index) => (
               <View key={index} style={styles.tag}>
@@ -127,27 +97,11 @@ const styles = StyleSheet.create({
     marginBottom: theme.spacing.md,
   },
   statsContainer: {
+    flexWrap: 'wrap',
+    gap: theme.spacing.sm,
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-  },
-  ratingContainer: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: theme.spacing.xs,
-  },
-  stars: {
-    flexDirection: 'row',
-  },
-  ratingText: {
-    fontSize: theme.fontSize.sm,
-    fontWeight: 'bold',
-    color: theme.colors.text,
-    marginLeft: theme.spacing.xs,
-  },
-  reviewCount: {
-    fontSize: theme.fontSize.sm,
-    color: theme.colors.textSecondary,
   },
   tagsContainer: {
     flexDirection: 'row',
