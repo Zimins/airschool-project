@@ -8,6 +8,7 @@ import {
   TextInput,
   Alert,
   ActivityIndicator,
+  Image,
   Platform,
   Modal,
   Pressable,
@@ -29,6 +30,7 @@ import { requestMediaLibraryPermission } from '../../services/ImageUploadService
 import type { StudyRichEditorHandle } from '../../components/StudyRichEditor.types';
 import {
   STUDY_CATEGORIES,
+  STUDY_IMAGE_TYPES,
   STUDY_POST_LIMITS,
   StudyMaterialService,
   StudyPost,
@@ -83,6 +85,14 @@ const notify = (title: string, message: string) => {
 const RIGHTS_REQUIRED_MESSAGE =
   'Check "I created this material or have permission to share it." at the bottom first, then add the image again.';
 
+const pickNativeCover = async () => {
+  if (!(await requestMediaLibraryPermission())) {
+    throw new Error('Allow access to your photos to upload a cover image.');
+  }
+  const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
+  return result.assets?.[0];
+};
+
 /**
  * Admin → Study Materials: write, edit and delete the Study Materials blog
  * posts. The editor is the post itself, Notion style: cover, title, author and
@@ -116,6 +126,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   const [rightsConfirmed, setRightsConfirmed] = useState(false);
   const [saving, setSaving] = useState(false);
   const [uploading, setUploading] = useState(false);
+  const busy = saving || uploading;
   // The editor reads this when an image is added to the body.
   const rightsConfirmedRef = useRef(false);
   rightsConfirmedRef.current = rightsConfirmed;
@@ -154,6 +165,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
 
   const closeForm = () => {
     setShowForm(false);
+    setUploading(false);
     setEditing(null);
     setDraft(emptyDraft());
     uploadedThisSession.current = [];
@@ -166,6 +178,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
 
   /** Cancel / close: confirm first when there is something to lose. */
   const requestClose = () => {
+    if (saving) return;
     if (!isDirty()) {
       handleCancel();
       return;
@@ -205,25 +218,52 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
     updateDraft(slugTouched ? { title } : { title, slug: title.trim() ? slugifyStudyTitle(title) : '' });
   };
 
-  const handlePickCover = async () => {
-    if (!rightsConfirmed) return;
-    try {
-      if (!(await requestMediaLibraryPermission())) {
-        notify('Permission needed', 'Allow access to your photos to upload a cover image.');
-        return;
-      }
-      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ['images'], quality: 0.85 });
-      if (result.canceled || !result.assets?.[0]) return;
+  const handlePickCover = () => {
+    if (!rightsConfirmed || busy) return;
+    // Each open form owns a different upload list. A late result must never
+    // change the next draft or clear its busy state.
+    const session = uploadedThisSession.current;
+    const isCurrent = () => uploadedThisSession.current === session;
 
+    const upload = async (file?: File) => {
+      if (!isCurrent() || !rightsConfirmedRef.current) return;
       setUploading(true);
-      const url = await service.uploadCoverImage(result.assets[0]);
-      uploadedThisSession.current.push(url);
-      updateDraft({ cover_image_url: url });
-    } catch (error: any) {
-      console.error('Error uploading cover image:', error);
-      notify('Error', error?.message || 'Failed to upload the image.');
-    } finally {
-      setUploading(false);
+      try {
+        const image = file ?? (await pickNativeCover());
+        if (!image || !isCurrent()) return;
+        const url = await service.uploadCoverImage(image);
+        if (!isCurrent()) {
+          void service.deleteUnusedImages([url]);
+          return;
+        }
+        session.push(url);
+        // Keep the previous cover until the public URL can actually be displayed.
+        // RN Web resolves with void on success, native can return a boolean.
+        const loaded = await Image.prefetch(url).catch(() => false);
+        if (loaded === false) {
+          throw new Error('The uploaded image could not be previewed. Check the file and try again.');
+        }
+        if (isCurrent()) updateDraft({ cover_image_url: url });
+      } catch (error: any) {
+        if (isCurrent()) notify('Cover image', `Could not set the cover. ${error?.message || 'Please try again.'}`);
+      } finally {
+        if (isCurrent()) setUploading(false);
+      }
+    };
+
+    if (Platform.OS === 'web') {
+      // Take the File immediately on selection. Expo's web picker first reads
+      // and decodes a data URL, leaving time to publish without the new cover.
+      const input = document.createElement('input');
+      input.type = 'file';
+      input.accept = STUDY_IMAGE_TYPES.join(',');
+      input.onchange = () => {
+        const file = input.files?.[0];
+        if (file) void upload(file);
+      };
+      input.click();
+    } else {
+      void upload();
     }
   };
 
@@ -244,7 +284,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
   };
 
   const handleSubmit = async () => {
-    if (!rightsConfirmed) return;
+    if (!rightsConfirmed || busy) return;
     // Read the body from the editor itself: its change events are debounced.
     const content = editorRef.current?.getMarkdown() ?? draft.content;
     // An emptied URL field keeps the post's current URL instead of re-deriving it.
@@ -264,11 +304,13 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
 
       // Clean up images this post no longer uses (replaced cover, images
       // removed from the body, uploads that never made it in).
-      service.deleteUnusedImages([
+      const retained = new Set([saved.cover_image_url, ...studyImageUrlsIn(saved.content)]);
+      const candidates = [
         editing?.cover_image_url,
         ...(editing ? studyImageUrlsIn(editing.content) : []),
         ...uploadedThisSession.current,
-      ]);
+      ];
+      void service.deleteUnusedImages(candidates.filter((url) => url && !retained.has(url)));
 
       notify('Published', `"${saved.title}" is ${editing ? 'updated' : 'published'} at ${studyPostPath(saved.slug)}.`);
       closeForm();
@@ -320,7 +362,6 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
     });
   }, [posts, searchQuery, selectedCategory]);
 
-  const busy = saving || uploading;
   const slugPreview = draft.slug.trim()
     ? slugifyStudyTitle(draft.slug)
     : editing
@@ -524,7 +565,7 @@ const StudyMaterialsManagementScreen: React.FC<StudyMaterialsManagementScreenPro
             <Heading level={2} style={styles.formTitle} nativeID="study-form-dialog-title">
               {editing ? 'Edit Post' : 'New Post'}
             </Heading>
-            <TouchableOpacity onPress={requestClose} accessibilityRole="button" accessibilityLabel="Close">
+            <TouchableOpacity onPress={requestClose} disabled={saving} accessibilityRole="button" accessibilityLabel="Close">
               <Ionicons name="close" size={28} color={theme.colors.text} />
             </TouchableOpacity>
           </View>
