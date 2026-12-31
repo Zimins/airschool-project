@@ -255,7 +255,7 @@ const HomeScreen = () => {
             </View>
           </View>
 
-          <Text style={styles.headerSubtitle}>Find the perfect partner to realize your aviation dreams</Text>
+          <Text style={styles.headerSubtitle}>Everything you need before takeoff, all in one place.</Text>
         </View>
       </LinearGradient>
     ),
